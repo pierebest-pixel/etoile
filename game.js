@@ -1,9 +1,11 @@
 import * as THREE from "three";
 import { GLTFLoader } from "./lib/loaders/GLTFLoader.js";
 import { scene, camera, renderer, grottes, obstacles, allumer, animer, cible, LIMITE } from "./decor.js";
-import { salle, SALLE, cinématique, animerCiné } from "./salle.js";
+import { salle, SALLE, TABLEAU, toileVide, cinématique, animerCiné } from "./salle.js";
 import { décorerSalle, animerNoël } from "./noel.js";
 import { combat } from "./combat.js";
+import * as course from "./course.js";
+import { sauteuse, GRAVITÉ, ÉLAN } from "./saut.js";
 
 const T = window.TEXTES;
 const $ = (id) => document.getElementById(id);
@@ -207,10 +209,13 @@ function tirer(direction) {
   }
 }
 
-// ---------- commandes : un doigt posé sur l'écran la fait avancer, le glisser tourne la caméra ; sprint à gauche, tirer à droite ----------
+// ---------- commandes : le joystick de gauche la déplace, un doigt ailleurs sur l'écran tourne la caméra ; à droite : sauter, sprinter, tirer ----------
 const dir = new THREE.Vector2();          // déplacement voulu : x = vers la droite de l'écran, y = vers le fond
-let force = 0;                            // de 0 à 1 : un petit geste du doigt = elle marche, un grand = elle court
+const corps = sauteuse(elle);
+let enAir = false, élan = 0;                // le saut
+let force = 0;                            // de 0 à 1 : joystick à peine poussé = elle marche, à fond = elle court
 const vue = new THREE.Vector2();          // joystick de droite : x tourne, y monte ou descend
+let sauteVoulu = false, dernierRegard = 0;  // un appui sur « Sauter » pas encore servi ; quand elle a tourné la caméra pour la dernière fois
 let sprinte = false, tire = false, lacet = 0, plongée = 0.2;
 const touches = new Set();
 let origine = null, doigtGauche = null, doigtDroit = null;
@@ -218,17 +223,34 @@ const toile = $("scene");
 toile.addEventListener("pointerdown", (e) => {
   if (doigtGauche !== null) return;
   doigtGauche = e.pointerId; origine = { x: e.clientX, y: e.clientY }; toile.setPointerCapture(e.pointerId);
-  dir.set(0, 1); force = 1;                 // le doigt posé : elle court droit devant, là où regarde la caméra
 });
 toile.addEventListener("pointermove", (e) => {
   if (e.pointerId !== doigtGauche) return;
   lacet -= (e.clientX - origine.x) * 0.0065;                                              // glisser tourne la caméra, donc la dirige
   plongée = Math.min(1.05, Math.max(-0.06, plongée + (e.clientY - origine.y) * 0.004));   // doigt vers le bas : la caméra monte
-  origine = { x: e.clientX, y: e.clientY };
+  origine = { x: e.clientX, y: e.clientY }; dernierRegard = performance.now();
 });
-const lâcher = (e) => { if (e.pointerId !== doigtGauche) return; doigtGauche = null; origine = null; dir.set(0, 0); force = 0; };
+const lâcher = (e) => { if (e.pointerId !== doigtGauche) return; doigtGauche = null; origine = null; };
 toile.addEventListener("pointerup", lâcher);
 toile.addEventListener("pointercancel", lâcher);
+// le joystick : son manche suit le pouce, même s'il sort du cercle
+{
+  const base = $("manche"), pommeau = base.firstElementChild;
+  let doigt = null;
+  const pousser = (e) => {
+    const r = base.getBoundingClientRect(), R = r.width / 2;
+    let x = (e.clientX - r.left - R) / (R * 0.72), y = (e.clientY - r.top - R) / (R * 0.72);
+    const l = Math.hypot(x, y);
+    if (l > 1) { x /= l; y /= l; }
+    pommeau.style.transform = `translate(${x * R * 0.6}px, ${y * R * 0.6}px)`;
+    force = Math.min(1, l);
+    if (force < 0.16) { dir.set(0, 0); force = 0; } else dir.set(x, -y).normalize();
+  };
+  const rendre = (e) => { if (e && e.pointerId !== doigt) return; doigt = null; dir.set(0, 0); force = 0; pommeau.style.transform = ""; };
+  base.addEventListener("pointerdown", (e) => { if (doigt !== null) return; doigt = e.pointerId; base.setPointerCapture(e.pointerId); pousser(e); e.preventDefault(); });
+  base.addEventListener("pointermove", (e) => { if (e.pointerId === doigt) pousser(e); });
+  for (const fin of ["pointerup", "pointercancel", "lostpointercapture"]) base.addEventListener(fin, rendre);
+}
 const manche = $("camera"), pouce = $("pouce");
 const pencher = (e) => {
   const r = manche.getBoundingClientRect();
@@ -243,20 +265,20 @@ manche.addEventListener("pointermove", (e) => { if (e.pointerId === doigtDroit) 
 const redresser = (e) => { if (e.pointerId !== doigtDroit) return; doigtDroit = null; vue.set(0, 0); pouce.style.transform = ""; };
 manche.addEventListener("pointerup", redresser);
 manche.addEventListener("pointercancel", redresser);
-for (const [id, régler] of [["sprint", (v) => { sprinte = v; }], ["tirer", (v) => { tire = v; }]]) {
+for (const [id, régler] of [["sprint", (v) => { sprinte = v; }], ["tirer", (v) => { tire = v; }], ["sauter", (v) => { if (v) sauteVoulu = true; }]]) {
   const b = $(id);
   b.addEventListener("pointerdown", (e) => { régler(true); b.setPointerCapture(e.pointerId); b.classList.add("tenu"); e.preventDefault(); });
   for (const fin of ["pointerup", "pointercancel"]) b.addEventListener(fin, () => { régler(false); b.classList.remove("tenu"); });
 }
-// au clavier : flèches pour bouger, Maj pour sprinter, Espace pour tirer, I J K L pour la caméra
+// au clavier : flèches pour bouger, Maj pour sprinter, Espace pour sauter, F pour tirer, I J K L pour la caméra
 const auClavier = () => {
   const a = (t) => (touches.has(t) ? 1 : 0);
   dir.set(a("ArrowRight") - a("ArrowLeft"), a("ArrowUp") - a("ArrowDown")).normalize();
   force = dir.lengthSq() ? 1 : 0;
-  sprinte = !!a("Shift"); tire = !!a(" ");
+  sprinte = !!a("Shift"); tire = !!a("f");
   if (doigtDroit === null) vue.set(a("l") - a("j"), a("k") - a("i"));
 };
-addEventListener("keydown", (e) => { touches.add(e.key); auClavier(); if (e.key === " ") e.preventDefault(); });
+addEventListener("keydown", (e) => { if (e.key === " " && !e.repeat) sauteVoulu = true; touches.add(e.key); auClavier(); if (e.key === " ") e.preventDefault(); });
 addEventListener("keyup", (e) => { touches.delete(e.key); auClavier(); });
 
 // ---------- dialogue ----------
@@ -294,6 +316,8 @@ const dehors = { elle: new THREE.Vector3(), lui: new THREE.Vector3() };
 function entrerSalle(n = 1) {
   lieu = "salle"; numéro = n;
   décorerSalle(n);
+  if (n === 2) course.préparer(renderer).catch(() => {});   // le village du tableau se charge pendant qu'elle découvre la salle
+  elle.position.y = 0; enAir = false;
   const place = n === 2 ? SALLE.lui2 : SALLE.lui;
   dehors.elle.copy(elle.position); dehors.lui.copy(lui.position);
   salle.add(elle, lui);
@@ -303,6 +327,27 @@ function entrerSalle(n = 1) {
   lui.position.set(place[0], 0, place[1]); lui.rotation.y = 0;
   lacet = 0; plongée = 0.16;
 }
+// Le défi du renne : il jaillit du tableau, elle le poursuit à l'intérieur.
+async function lancerCourse(direct = false) {
+  ouvert = true; $("manette").hidden = true; $("agir").hidden = true;
+  if (!course.estPrêt()) {
+    if (!direct) { dire([T.salle2.attente]); $("suite").hidden = true; }
+    try { await course.préparer(renderer); } catch { répliques = null; $("dialogue").hidden = true; ouvert = false; return dire([T.salle2.panne]); }
+    répliques = null; $("dialogue").hidden = true; $("suite").hidden = false;
+  }
+  ouvert = false; images = 0; depuis = performance.now();
+  const dedans = () => {
+    toileVide(null); lieu = "course"; lacet = 0; plongée = 0.24; sauteVoulu = false; dernierRegard = 0; document.body.classList.add("en-course");
+    if (enMain) tenir("étui"); if (état !== "rangée") passer("rangée");
+    course.entrer(elle, animElle, corps, Von.sound, () => {
+      document.body.classList.remove("en-course"); lieu = "salle"; salle.add(elle); enAir = false; elle.position.y = 0;
+      elle.position.set(0, 0, -6.6); elle.rotation.y = Math.PI; lacet = 0; plongée = 0.16; $("voile").classList.remove("plein");
+      dire(T.salle2.suite);
+    });
+  };
+  if (direct) return dedans();
+  toileVide(course.toileVide()); course.sortirDuTableau(salle, TABLEAU, elle, Von.sound, dedans);
+}
 function sortirSalle() {
   lieu = "dehors";
   scene.add(elle, lui);
@@ -310,7 +355,7 @@ function sortirSalle() {
   elle.position.copy(dehors.elle); lui.position.copy(dehors.lui);
 }
 function parlerSalle() {
-  if (numéro === 2) return dire(T.salle2.accueil);
+  if (numéro === 2) return dire(T.salle2.accueil, lancerCourse);
   const D = T.salle.devinettes;
   const poser = () => {
     const k = D.findIndex((_, i) => !mots.has(i));
@@ -375,7 +420,7 @@ function direLaPhrase() {                       // devant le tableau : les morce
 // La date du jour. ?date=2027-02-14 la remplace, pour essayer les lettres et la boîte sans attendre.
 // Dans l'appli installée, cinq touches sur le titre du menu font croire qu'on est le 14 février 2027, jusqu'à la fermeture de l'appli.
 const ESSAI = "clairiere:essai-date";
-const VERSION = "0.25";
+const VERSION = "0.26";
 const aujourdhui = () => { const d = départ.get("date") || sessionStorage.getItem(ESSAI); return d ? new Date(d + "T12:00") : new Date(); };
 // Le 1er janvier 2027 est un vendredi : la semaine 0 va du 1er au 3, puis chaque lundi en ouvre une nouvelle (52 = du 27 au 31 décembre).
 const semaineDe = (d) => Math.floor((Math.round((new Date(2027, d.getMonth(), d.getDate()) - new Date(2027, 0, 1)) / 864e5) + 4) / 7);
@@ -656,6 +701,12 @@ renderer.setAnimationLoop(() => {
     return;
   }
   if (pause || ouvert) return;
+  if (course.animerIntro(dt, camera)) {          // le renne sort du tableau : elle et lui le regardent
+    $("manette").hidden = true; $("agir").hidden = true;
+    animElle.jouer("repos"); animElle.vivre(dt, true); animLui.jouer("repos"); animLui.vivre(dt, true); animerNoël(horloge.elapsedTime, dt);
+    renderer.render(salle, camera);
+    return;
+  }
   // Si le téléphone peine, on baisse la finesse de l'image plutôt que la fluidité.
   if (++images === 120) {
     const fps = 120000 / (performance.now() - depuis);
@@ -665,6 +716,15 @@ renderer.setAnimationLoop(() => {
   // la caméra tourne autour d'elle avec le joystick de droite
   lacet -= vue.x * 2.3 * dt;
   plongée = Math.min(1.05, Math.max(-0.06, plongée + vue.y * 1.3 * dt));
+  const saute = sauteVoulu; sauteVoulu = false;
+  if (lieu === "course") {
+    lacet = course.avancer(dt, { dir, force, sprinte, saute, lacet, plongée, libre: doigtGauche === null && !vue.x && performance.now() - dernierRegard > 1400 }, camera);
+    if (lieu !== "course") return;
+    $("manette").hidden = false; cible_ = course.peutAttraper() ? course.attraper : null;
+    $("agir").hidden = !cible_; if (cible_) $("agir").textContent = "Attraper !";
+    renderer.render(course.monde, camera);
+    return;
+  }
   const devant = new THREE.Vector3(-Math.sin(lacet), 0, -Math.cos(lacet));       // là où regarde la caméra, à plat
   // elle se déplace par rapport à la caméra ; le bouton sprint la lance droit devant elle
   const veut = dir.lengthSq() > 0;
@@ -718,9 +778,12 @@ renderer.setAnimationLoop(() => {
   if (près && !salué && !répliques) { salué = true; animLui.geste("salut"); if (!bouge && état === "rangée") animElle.geste("salut"); }
   if (répliques) animLui.couper();
   else if ((attenteLui += dt) > seuilLui) { animLui.geste("regard"); attenteLui = 0; seuilLui = 11 + Math.random() * 9; }
-  animElle.jouer(bouge ? allure : "repos");
+  if (saute && !enAir && !répliques) { enAir = true; élan = ÉLAN * 0.8; corps.décolle(); animElle.couper(); attente = 0; }
+  if (enAir) { élan -= GRAVITÉ * dt; elle.position.y += élan * dt; if (elle.position.y <= 0) { elle.position.y = 0; enAir = false; corps.atterrit(élan); } }
+  animElle.jouer(bouge && !enAir ? allure : "repos");
   animLui.jouer(répliques ? "parle" : "repos");
   animElle.vivre(dt, près || !!répliques);
+  corps.pose(dt, enAir, élan, horloge.elapsedTime);
   animLui.vivre(dt, près);
   const versElle = Math.atan2(elle.position.x - lui.position.x, elle.position.z - lui.position.z);
   lui.rotation.y += Math.atan2(Math.sin(versElle - lui.rotation.y), Math.cos(versElle - lui.rotation.y)) * Math.min(1, dt * 4);
@@ -786,6 +849,7 @@ renderer.setAnimationLoop(() => {
 
 if (départ.get("salle") || départ.get("combat")) entrerSalle(+départ.get("salle") === 2 ? 2 : 1);   // ?salle=2 : droit à la salle de Noël
 if (départ.get("combat")) lancerCombat(true);       // ?combat=1 : droit au combat, pour les réglages (le choix du cadeau n'est pas retenu)
+if (départ.get("course")) { entrerSalle(2); lancerCourse(true); }   // ?course=1 : droit dans la course
 if (false) entrerSalle();            // ?salle=1 : arriver directement dans la salle blanche, pour les essais
 if (!localStorage.getItem("clairiere:intro")) {
   localStorage.setItem("clairiere:intro", "1");

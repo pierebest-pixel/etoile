@@ -63,6 +63,9 @@ window.TEXTES = {
       "Lui, c'est le renne. Ne te fie pas à sa bonne tête : c'est lui qui garde tes cadeaux.",
       "Je te propose un défi : attrape-le deux fois, et tu choisiras parmi les trois qui restent.",
     ],
+    attente: "Attends… il a bougé, non ?",
+    panne: "Le renne fait sa timide. Vérifie ta connexion et reparle-moi.",
+    suite: ["Tu l'avais ! Il t'a glissé entre les doigts.", "Une fois sur deux. Il s'est sauvé dans le ciel : la deuxième course arrive bientôt."],
     tableau: ["Il te regarde avec son air innocent.", "Tu jurerais qu'il vient de cligner de l'œil."],
   },
 

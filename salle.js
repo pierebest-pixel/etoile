@@ -261,6 +261,7 @@ cartel.position.set(0, YT - HT / 2 - 1.36, ZT + 0.24);
 salle.add(cartel);
 // La même salle sert aux deux premières grottes : on change la toile, le cartel, et le cadre d'or laisse place au cadre de bois de noel.js.
 export const TABLEAU = { l: LT, h: HT, y: YT, z: ZT };
+export function toileVide(image) { toile.material.map = image || image2; toile.material.needsUpdate = true; }   // le renne n'est plus dans le tableau
 export function habiller(n) {
   cadre.visible = n !== 2;
   cartel.visible = n !== 2;                                     // le cadre de bois a sa propre plaque

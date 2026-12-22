@@ -94,7 +94,7 @@
   .lettre.scellee { opacity: .72; } .lettre.scellee small { color: var(--doux); }
   .lettre.scellee .sceau { filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .6)) saturate(.55) brightness(.7); }
   .lettre.brisee .sceau { transform: rotate(24deg) scale(.86); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6)) brightness(.8); }
-  /* les commandes : sprint à gauche, tirer à droite */
+  /* les commandes : le joystick à gauche, les gestes à droite ; ailleurs, le doigt tourne la caméra */
   #camera { display: none; }
   .rond { position: absolute; width: 80px; height: 80px; border-radius: 50%; padding: 0; touch-action: none; display: grid; place-items: center; align-content: center; gap: 5px;
     bottom: calc(30px + env(safe-area-inset-bottom)); border-color: var(--c); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
@@ -104,7 +104,24 @@
   .rond span { font: var(--ui); font-size: 9px; letter-spacing: .2em; text-transform: uppercase; color: var(--c); }
   .rond.tenu { background: radial-gradient(circle at 50% 40%, var(--c), color-mix(in srgb, var(--c) 45%, #0a0f22) 75%); transform: scale(.95); }
   .rond.tenu svg { stroke: #0a0f22; } .rond.tenu span { color: #0a0f22; }
-  #tirer { right: 22px; --c: #8fe9ff; }
+  /* à droite, sous le pouce : sauter en grand dans l'angle, sprint à sa gauche, tirer au-dessus */
+  #sauter { right: 20px; width: 92px; height: 92px; --c: #ffd98a; }
+  #sauter svg { width: 32px; height: 32px; }
+  #tirer { right: 26px; bottom: calc(140px + env(safe-area-inset-bottom)); width: 70px; height: 70px; --c: #8fe9ff; }
+  .en-course #tirer { display: none; }
+  #manche { position: absolute; left: 20px; bottom: calc(26px + env(safe-area-inset-bottom)); width: 128px; height: 128px; border-radius: 50%; touch-action: none; border: 1px solid var(--trait);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); background: radial-gradient(circle, rgba(60, 76, 130, .28), rgba(10, 15, 34, .6) 72%);
+    box-shadow: inset 0 0 0 7px rgba(8, 12, 28, .35), inset 0 0 0 8px rgba(243, 220, 156, .22), 0 10px 24px rgba(0, 0, 0, .4); }
+  #manche i { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle at 38% 30%, #fff3cf, #d9b25a 48%, #7d5a1c); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .6), 0 6px 14px rgba(0, 0, 0, .5); }
+  /* la bulle du renne, qui suit sa tête pendant la course */
+  #bulle { position: absolute; z-index: 4; width: max-content; max-width: 230px; padding: 11px 16px; border-radius: 18px; transform: translate(-50%, -100%); font-size: 18px; line-height: 1.25; text-align: center; pointer-events: none;
+    color: #2b2218; background: linear-gradient(180deg, #fffaf0, #f1e2bd); border: 2px solid #b98a2e; box-shadow: 0 8px 20px rgba(0, 0, 0, .45); animation: surgir .28s cubic-bezier(.2, .9, .3, 1.5); }
+  #bulle::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 13px; height: 13px; margin-left: -7px; background: #f1e2bd; border: solid #b98a2e; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  #bulle.fort { font-size: 27px; font-weight: bold; color: #a01018; }
+  @keyframes surgir { from { transform: translate(-50%, -80%) scale(.3); } }
+  #voile { position: absolute; inset: 0; z-index: 8; background: #f4f8ff; opacity: 0; pointer-events: none; transition: opacity .55s; }
+  #voile.plein { opacity: 1; }
   #menu { --c: #f3dc9c; top: calc(14px + env(safe-area-inset-top)); right: 16px; bottom: auto; width: 48px; height: 48px; color: var(--c); }
   #menu svg { width: 22px; height: 22px; }
   /* le menu */
@@ -146,7 +163,7 @@
   @keyframes monter { to { transform: translate(var(--v), -190px); opacity: 0; } }
   #avis.automne { --a: #7a2c18; --b: #2a0e08; --t: #ffc07a; --p: #e98a2a; }
   #avis.automne .pluie i { border-radius: 70% 0 70% 20%; }
-  #sprint { left: 22px; --c: #f3dc9c; }
+  #sprint { right: 122px; width: 70px; height: 70px; --c: #f3dc9c; }
   .pv { position: absolute; width: 66px; height: 6px; margin: -4px 0 0 -33px; border-radius: 4px; background: rgba(8, 12, 28, .85); border: 1px solid var(--trait); overflow: hidden; pointer-events: none; }
   .pv i { display: block; height: 100%; background: linear-gradient(90deg, #7fe6ff, #e9fbff); }
   .degat { position: absolute; margin: -14px 0 0 -18px; font: bold 22px Georgia, serif; color: #e9fbff; text-shadow: 0 0 8px #4fdcff, 0 1px 2px #000;
@@ -211,10 +228,14 @@
 <button id="agir" hidden></button>
 <div id="manette">
   <div id="camera" hidden><div id="pouce"></div></div>
+  <div id="manche"><i></i></div>
+  <button id="sauter" class="rond"><svg viewBox="0 0 24 24"><path d="M5 13l7-7 7 7M5 20l7-7 7 7"/></svg><span>Sauter</span></button>
   <button id="tirer" class="rond"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6"/><circle cx="12" cy="12" r="1.2"/></svg><span>Tirer</span></button>
   <button id="menu" class="rond" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h16"/><path d="M19 9.2l.9 1.9 1.9.9-1.9.9-.9 1.9-.9-1.9-1.9-.9 1.9-.9z" fill="currentColor" stroke="none"/></svg></button>
   <button id="sprint" class="rond"><svg viewBox="0 0 24 24"><path d="M5 6l6 6-6 6M13 6l6 6-6 6"/></svg><span>Sprint</span></button>
 </div>
+<div id="bulle" hidden></div>
+<div id="voile"></div>
 <div id="dialogue" hidden><span id="replique"></span><div id="choix" hidden></div><small id="suite">Touche pour continuer</small></div>
 <div id="avis" hidden><div class="decor"></div><div class="pluie"></div>
   <div class="pastille"><svg viewBox="0 0 24 24"><path d="M12 0l2.2 7 6.3-3.5L17 9.8l7 2.2-7 2.2 3.5 6.3-6.3-3.5L12 24l-2.2-7-6.3 3.5L7 14.2 0 12l7-2.2L3.5 3.5 9.8 7z"/></svg></div>
