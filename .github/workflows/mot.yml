@@ -9,10 +9,17 @@ on:
         description: "Envoyer une notification d'essai maintenant"
         type: boolean
         default: true
+permissions:
+  contents: read
+  actions: write
 jobs:
   envoyer:
     runs-on: ubuntu-latest
     steps:
+      # GitHub met en sommeil les tâches programmées d'un dépôt resté 60 jours sans activité : on la réactive à chaque passage, pour tenir toute l'année
+      - run: gh workflow enable mot.yml --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
