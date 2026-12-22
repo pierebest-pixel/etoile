@@ -509,6 +509,18 @@ function menu(c) {
     s.onclick = () => { const oui = !Von.sound; localStorage.setItem("clairiere:son", oui ? "1" : "0"); s.setAttribute("aria-pressed", oui); };
   }
   balise("p", "Le mot de la semaine", c).className = "note";
+  if (Von.autonome) {                           // la vraie notification du téléphone, chaque lundi
+    const t = balise("button", T.menu.téléphone, c), mot = balise("p", "", c);
+    t.className = "bascule"; mot.className = "petit";
+    const afficher = (oui, texte) => { t.setAttribute("aria-pressed", oui); mot.textContent = texte; mot.hidden = !texte; };
+    afficher(false, "");
+    abonnement().then((ab) => afficher(!!ab, ab ? T.menu.téléphoneOui : ""), () => afficher(false, T.menu.téléphoneAbsent));
+    t.onclick = async () => {
+      if (t.getAttribute("aria-pressed") === "true") { const ab = await abonnement(); if (ab) await ab.unsubscribe(); return afficher(false, ""); }
+      try { await abonner(); afficher(true, T.menu.téléphoneOui); }
+      catch (e) { afficher(false, T.menu["téléphone" + (e.message === "refusé" ? "Non" : e.message === "absent" ? "Absent" : "Raté")]); }
+    };
+  }
   const b = balise("button", T.menu.prévenir, c);
   b.className = "bascule"; b.setAttribute("aria-pressed", localStorage.getItem("clairiere:avis") !== "0");
   b.onclick = () => { const oui = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", oui); localStorage.setItem("clairiere:avis", oui ? "1" : "0"); };
@@ -517,6 +529,28 @@ function menu(c) {
   ex.onclick = () => { $("retour").click(); annoncer(true); };
 }
 $("menu").onclick = () => panneau("Menu", menu);
+
+// Les vraies notifications : le téléphone s'inscrit auprès d'Apple ou de Google, et range son adresse d'envoi dans la base en ligne.
+// Chaque lundi, le programme du dépôt (.github/envoyer.js) lit ces adresses et y envoie le mot de la semaine.
+const CLÉ_ENVOI = "BBslOQz5WBPfmP0gpdjAlFtnnjzfBHFWi_O9TeUvNSvJqTirvLc66_pSs8Gxpa-ZtM-duHz3hS87lDqAgt9fpUE";
+const ABONNÉS = "https://von-en-ligne-default-rtdb.europe-west1.firebasedatabase.app/etoile/abonnes/";
+async function abonnement() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) throw new Error("absent");
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) throw new Error("absent");
+  return reg.pushManager.getSubscription();
+}
+async function abonner() {
+  let ab = await abonnement();
+  if (await Notification.requestPermission() !== "granted") throw new Error("refusé");
+  const clé = Uint8Array.from(atob(CLÉ_ENVOI.replace(/-/g, "+").replace(/_/g, "/")), (ch) => ch.charCodeAt(0));
+  ab ||= await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: clé });
+  const j = ab.toJSON(), empreinte = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(j.endpoint));
+  const adresse = ABONNÉS + [...new Uint8Array(empreinte)].slice(0, 16).map((o) => o.toString(16).padStart(2, "0")).join("") + ".json";
+  if (await (await fetch(adresse)).json()) return;                    // déjà rangée
+  const r = await fetch(adresse, { method: "PUT", body: JSON.stringify({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, quand: Date.now() }) });
+  if (!r.ok) { await ab.unsubscribe(); throw new Error("raté"); }
+}
 
 // L'avis : une carte en haut de l'écran qui apporte le mot de la semaine, habillée selon la saison du jour.
 const SAISONS = { hiver: "Hiver", printemps: "Printemps", ete: "Été", automne: "Automne" };

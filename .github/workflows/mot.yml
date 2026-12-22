@@ -1,0 +1,24 @@
+name: Le mot de la semaine
+on:
+  schedule:
+    - cron: "0 7 * * 1"     # chaque lundi à 7 h UTC : 8 h à Paris en hiver, 9 h en été
+    - cron: "0 7 1 1 *"     # et le 1er janvier, pour le premier mot
+  workflow_dispatch:
+    inputs:
+      essai:
+        description: "Envoyer une notification d'essai maintenant"
+        type: boolean
+        default: true
+jobs:
+  envoyer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save web-push@3
+      - run: node .github/envoyer.js
+        env:
+          VAPID_PRIVEE: ${{ secrets.VAPID_PRIVEE }}
+          ESSAI: ${{ github.event_name == 'workflow_dispatch' && inputs.essai }}

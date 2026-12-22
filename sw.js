@@ -1,6 +1,6 @@
 // Sous notre étoile, installée seule : garde tout le jeu sur le téléphone, et reçoit le mot de la semaine.
 // Fichier fabriqué par faire_sw.js : ne pas le modifier à la main.
-const CACHE = "etoile-0.21";
+const CACHE = "etoile-0.22";
 const FICHIERS = ["./","arme.glb","combat.js","cri.jpg","cri2.jpg","cri3.jpg","decor.js","decor/altar.glb","decor/arch.glb","decor/arche.glb","decor/banniere.glb","decor/berg1.glb","decor/berg2.glb","decor/boat.glb","decor/cairn.glb","decor/crete.glb","decor/cristaux.glb","decor/eclats_a.glb","decor/eclats_b.glb","decor/falaise.glb","decor/feu.glb","decor/hoard.glb","decor/memorial.glb","decor/pavilion.glb","decor/phare.glb","decor/pic.glb","decor/pointes.glb","decor/prow.glb","decor/sapin.glb","decor/shelter.glb","decor/ship.glb","decor/sledge.glb","decor/sol.glb","decor/sol_cendre.jpg","decor/sol_glace.jpg","decor/sol_glace_n.jpg","decor/sol_lac.jpg","decor/sol_neige.jpg","decor/sol_relief.jpg","decor/sol_relief_n.jpg","decor/tent.glb","elle.glb","game.js","icon.png","icone-180.png","icone-192.png","icone-512.png","index.html","lib/loaders/GLTFLoader.js","lib/three.core.js","lib/three.module.js","lib/utils/BufferGeometryUtils.js","lib/utils/SkeletonUtils.js","lui.glb","manifest.webmanifest","pere_pixel.png","salle.js","sceau.png","tableau.jpg","textes.js"];
 
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHIERS)).then(() => self.skipWaiting())); });

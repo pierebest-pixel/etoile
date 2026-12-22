@@ -135,6 +135,12 @@ window.TEXTES = {
     auto: "Le jeu retient déjà tout seul où tu en es. Cette sauvegarde est un point de retour que tu choisis.",
     prévenir: "Me prévenir quand un mot m'attend",
     limite: "L'avis s'affiche à l'ouverture du jeu, chaque semaine où un mot n'a pas encore été tiré.",
+    // les vraies notifications du téléphone (appli installée seule)
+    téléphone: "Recevoir le mot sur mon téléphone",
+    téléphoneOui: "C'est noté : chaque lundi matin, ton mot arrivera dans tes notifications.",
+    téléphoneNon: "Les notifications sont refusées pour cette appli. Tu peux les autoriser dans Réglages › Notifications.",
+    téléphoneAbsent: "Pour recevoir les mots, ajoute d'abord l'appli à ton écran d'accueil et ouvre-la depuis son icône.",
+    téléphoneRaté: "L'inscription n'a pas abouti. Vérifie ta connexion et réessaie.",
   },
   // Les lettres. « ouvre » : la date à partir de laquelle elle peut la lire (année-mois-jour). Sans date : quand elle veut.
   enveloppes: [
