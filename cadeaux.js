@@ -44,6 +44,9 @@ export const restants = () => { const pris = +localStorage.getItem("clairiere:ca
 export const choisi = () => +localStorage.getItem("clairiere:cadeau2") || 0;
 export const restants3 = () => { const pris = [1, 2].map((k) => +localStorage.getItem("clairiere:cadeau" + k) || 0); return [1, 2, 3, 4].filter((n) => !pris.includes(n)).slice(0, 2); };      // après le Grinch, il en reste deux
 export const choisi3 = () => +localStorage.getItem("clairiere:cadeau3") || 0;
+export const restants4 = () => { const pris = [1, 2, 3].map((k) => +localStorage.getItem("clairiere:cadeau" + k) || 0); return [1, 2, 3, 4].filter((n) => !pris.includes(n)).slice(0, 1); };      // après le lutin, le dernier
+export const choisi4 = () => +localStorage.getItem("clairiere:cadeau4") || 0;
+export const coffret = async (n) => { const c = (await pièce("coffret_" + n))(); c.scale.setScalar(TAILLE); return c; };
 export const préparer = (nombres) => Promise.all([pièce("piedestal"), ...nombres.map((n) => pièce("coffret_" + n))]);
 // montre les coffrets : tous ceux qui restent, ou seulement celui qu'elle a déjà choisi
 export async function installer(nombres, { arrivée = false, avecSon = true, puis = null } = {}) {

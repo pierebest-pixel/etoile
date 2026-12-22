@@ -81,11 +81,30 @@ window.TEXTES = {
   salle4: {
     accueil: [
       "Ne te fie à rien, ici. Le sapin pousse à l'envers, et la neige remonte.",
-      "C'est l'œuvre de Pimprelin le Lutin. Il a renversé l'encre, il a marché dedans, et il est monté au plafond.",
-      "Je l'ai cherché partout. Je crois qu'il est derrière son propre tableau.",
+      "C'est l'œuvre de Pimprelin le Lutin. Il a caché ton dernier cadeau quelque part dans ce décor.",
+      "Il ne le rendra que si tu le bats à son jeu : le carré magique. Un farceur, mais il a promis.",
     ],
+    défi: "Il t'attend derrière la toile. Vas-y. Moi, pendant ce temps, je fouille.",
+    défiChoix: ["J'y vais", "Pas encore"],
+    règles: [
+      "Bienvenue sur mon toit ! Neuf dalles, neuf chiffres, de un à neuf. Chacun ne sert qu'une fois.",
+      "Chaque ligne, chaque colonne et chaque diagonale doit faire quinze.",
+      "Moi, je remplis mon carré en une minute. Finis le tien avant, et on parlera de ton cadeau.",
+    ],
+    encore: (n) => ["Encore toi ? Cette fois, je prends " + n + " minutes. Ne me déçois pas."],
+    perdu: (n) => "Perdu ! Allez, je suis bon prince : la prochaine fois, je prendrai " + n + " minutes.",
+    perduChoix: ["On recommence", "Souffler un peu"],
+    revenue: ["Je cherche encore. Il est malin, mais je suis têtu.", "Repars quand tu veux. Il compte moins vite à chaque fois, je l'ai entendu râler."],
+    gagné: ["Plus un bruit. Même la neige a l'air soulagée.", "Il avait promis de le rendre. Je n'y ai jamais cru, alors j'ai cherché."],
+    premier: ["Ton dernier cadeau est en sécurité avec moi.", "Va d'abord choisir ceux des trois premières grottes, et reviens me voir."],
+    choix: ["Le voilà. Le dernier des quatre.", "Approche-toi. Celui-là, personne ne le cachera plus."],
+    offert: (n) => ["Le cadeau n° " + n + ". Le dernier, et le mieux caché.", "Il reste fermé ici : le vrai, c'est moi qui te le donne.", "Montre-moi cet écran : il est à toi."],
+    réseau: ["Le cadeau n'arrive pas. Vérifie ta connexion et reparle-moi."],
+    attente: "L'encre s'écarte. Attends un peu…",
     tableau: ["De près, on dirait que l'encre bouge encore.", "Attends… Pimprelin vient de te faire un clin d'œil."],
+    tableauVide: ["Le toit est vide. Il ne reste qu'une tache d'encre, et la lune."],
     panne: ["La porte est coincée, encore une farce. Vérifie le réseau et réessaie."],
+    panneToit: ["La toile ne veut pas s'ouvrir. Vérifie ta connexion et reparle-moi."],
   },
 
   // La troisième grotte : la forge du Grinch mécanique. Le combat viendra après le dialogue.
@@ -218,16 +237,7 @@ window.TEXTES = {
   // Les lettres. « ouvre » : la date à partir de laquelle elle peut la lire (année-mois-jour). Sans date : quand elle veut.
   // « texte » : un paragraphe par ligne. « signe » : la signature, en bas à droite. « video » : un film à regarder, au-dessus de la lettre.
   enveloppes: [
-    { titre: "Pour ton anniversaire", ouvre: "2027-04-19", signe: "Moi", texte: [
-      "Mon cœur,",
-      "Joyeux anniversaire.",
-      "Aujourd'hui, c'est le jour où tu es arrivée, et je trouve qu'on ne remercie pas assez ce jour-là. Alors merci à lui.",
-      "Un an de plus. Je t'ai regardée cette année : tu as avancé, tu as douté, tu as recommencé, et tu t'en es sortie à chaque fois. Tu ne t'en rends pas toujours compte. Moi si, et je suis fier de toi.",
-      "Je te souhaite une année où tu oses demander ce que tu veux, où tu te reposes sans culpabiliser, et où tu te vois enfin un peu comme je te vois.",
-      "Et je me souhaite, à moi, d'être encore là pour le prochain, et pour tous ceux d'après.",
-      "Souffle bien tes bougies. Ton vœu, je ne veux pas le connaître : je veux juste t'aider à ce qu'il arrive.",
-      "Joyeux anniversaire, mon amour.",
-    ] },
+    { titre: "Pour ton anniversaire", ouvre: "2027-04-19", video: "anniversaire.mp4", texte: [] },
     { titre: "Pour la Saint-Valentin", ouvre: "2027-02-14", video: "saint-valentin.mp4", texte: [] },
     { titre: "Pour un jour où ça ne va pas", video: "mauvais-jour.mp4", texte: [] },
   ],

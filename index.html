@@ -50,6 +50,7 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 14px 34px rgba(0, 0, 0, .55); }
   #dialogue::before { content: "✦"; position: absolute; top: -10px; left: 50%; transform: translateX(-50%); width: 34px; text-align: center; font-size: 13px;
     color: var(--or2); background: #101737; border: 1px solid var(--trait); border-radius: 999px; line-height: 18px; }
+  #dialogue[data-qui]::before { content: attr(data-qui); width: auto; padding: 2px 16px; top: -14px; font-size: 14px; line-height: 20px; letter-spacing: .04em; background: #5c0f16; border-color: #e9b949; }
   #dialogue small { display: block; text-align: right; margin-top: 10px; font: var(--ui); letter-spacing: .18em; text-transform: uppercase; color: var(--doux); }
   #dialogue small::after { content: " ▾"; color: var(--or2); display: inline-block; animation: descendre 1s ease-in-out infinite; }
   @keyframes descendre { 50% { transform: translateY(3px); } }
@@ -139,6 +140,23 @@
   #duel p { margin: 0; display: flex; gap: 5px; } #duel svg { width: 23px; height: 21px; fill: #e0182a; stroke: #ffc9b0; stroke-width: 1.2; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .8)); } #duel svg.vide { fill: rgba(20, 8, 10, .6); stroke: #7a4a40; }
   #duel em { position: fixed; left: 0; right: 0; top: 24%; text-align: center; font-size: 23px; color: #fff1d6; text-shadow: 0 2px 6px #000, 0 0 22px #ff5a14; opacity: 0; transform: translateY(8px); transition: opacity .25s, transform .25s; } #duel em.la { opacity: 1; transform: none; }
   #duel.aie::after { content: ""; position: fixed; inset: 0; background: radial-gradient(circle, transparent 38%, rgba(200, 10, 10, .6)); animation: aie .5s ease-out forwards; } @keyframes aie { to { opacity: 0; } }
+  /* le duel de Pimprelin : son compte à rebours, neuf talismans de papier, et les mots de la scène */
+  #carre { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+  #carre header { position: absolute; left: 14px; right: 14px; top: calc(12px + env(safe-area-inset-top)); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  #carre header b { font-weight: normal; font-size: 16px; line-height: 1.3; color: #fff1d6; text-shadow: 0 1px 4px #000, 0 0 14px #0a0a20; } #carre header b small { display: block; margin-top: 3px; font-size: 14px; color: #ffd98a; }
+  #reste { font-size: 34px; line-height: 1; padding: 9px 16px 8px; color: #fff3d8; font-variant-numeric: tabular-nums; border-radius: 6px 14px 7px 13px; background: linear-gradient(170deg, #a3121c, #5c0910); border: 2px solid #e9b949; box-shadow: 0 6px 16px rgba(0, 0, 0, .5), inset 0 0 0 3px rgba(20, 4, 8, .35); }
+  .presse #reste { animation: presser 1s ease-in-out infinite; } @keyframes presser { 50% { transform: scale(1.12); box-shadow: 0 0 26px #ff4a30; } }
+  #consigne { position: absolute; left: 0; right: 0; bottom: calc(154px + env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: 17px; color: #fff; text-shadow: 0 1px 4px #000, 0 0 14px #a3121c; opacity: 0; } #consigne.faux { opacity: 1; animation: non .35s; }
+  #jetons { position: absolute; left: 8px; right: 8px; bottom: calc(14px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; justify-items: center; pointer-events: auto; }
+  #jetons button { width: 100%; max-width: 74px; height: 62px; padding: 0; border-radius: 5px 9px 6px 10px; border: 2px solid #a3121c; touch-action: manipulation;
+    background: linear-gradient(172deg, #f8efd6, #e6d4a8 75%, #d6bf8a); box-shadow: inset 0 0 0 3px #f3e7c6, inset 0 0 0 4px rgba(163, 18, 28, .45), 0 6px 12px rgba(0, 0, 0, .5); transition: transform .12s, opacity .2s; }
+  #jetons button:nth-child(odd) { transform: rotate(-1.4deg); } #jetons button:nth-child(even) { transform: rotate(1.2deg); }
+  #jetons i { display: block; height: 100%; background: #17121f; -webkit-mask: url(toit/chiffres.webp) 0 0 / 300% 300%; mask: url(toit/chiffres.webp) 0 0 / 300% 300%; width: 56px; margin: 0 auto; }
+  #jetons .pris { opacity: .34; } #jetons .choisi { transform: translateY(-11px) scale(1.08); border-color: #e9b949; box-shadow: 0 0 0 3px #e9b949, 0 0 24px #ffd98a; opacity: 1; }
+  #mots { position: absolute; z-index: 7; left: 18px; right: 18px; bottom: calc(46px + env(safe-area-inset-bottom)); text-align: center; pointer-events: none; opacity: 0; transition: opacity .18s; }
+  #mots.la { opacity: 1; } #mots b { display: block; font-weight: normal; font-size: 13px; letter-spacing: .1em; color: #ffd98a; margin-bottom: 5px; text-shadow: 0 1px 4px #000; }
+  #mots span { font-size: 22px; line-height: 1.35; color: #fff; text-shadow: 0 2px 5px #000, 0 0 16px #000, 0 0 3px #000; } #mots.crie span { font-size: 29px; font-weight: bold; color: #ffdcd0; text-shadow: 0 2px 5px #000, 0 0 20px #d01010, 0 0 4px #000; }
+  #carre:not([hidden]) ~ #mots { bottom: calc(180px + env(safe-area-inset-bottom)); }
   #menu { --c: #f3dc9c; top: calc(14px + env(safe-area-inset-top)); right: 16px; bottom: auto; width: 48px; height: 48px; color: var(--c); }
   #menu svg { width: 22px; height: 22px; }
   /* le menu */
@@ -273,6 +291,8 @@
 <div id="bulle" hidden></div>
 <div id="voile"></div>
 <div id="duel" hidden><b>Le Grinch mécanique</b><div class="barre"><i></i><s></s><s></s></div><p></p><em></em></div>
+<div id="carre" hidden><header><b>Pimprelin le Lutin<small>Chaque ligne doit faire 15</small></b><div id="reste"></div></header><p id="consigne">Il y a une ligne qui ne fait pas quinze.</p><div id="jetons"></div></div>
+<div id="mots"><b></b><span></span></div>
 <div id="nuit"></div>
 <div id="dialogue" hidden><span id="replique"></span><div id="choix" hidden></div><small id="suite">Touche pour continuer</small></div>
 <div id="avis" hidden><div class="decor"></div><div class="pluie"></div>
