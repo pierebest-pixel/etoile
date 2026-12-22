@@ -57,7 +57,7 @@
   #panneau { position: absolute; inset: 0; z-index: 6; overflow-y: auto; -webkit-overflow-scrolling: touch; text-align: center; box-sizing: border-box;
     background: radial-gradient(120% 70% at 50% 0%, #18224c 0%, #0a1024 46%, var(--nuit) 100%);
     padding: calc(26px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom)); }
-  #panneau h1 { font-size: 27px; font-weight: normal; letter-spacing: .02em; margin: 6px 0 22px; }
+  #panneau h1 { cursor: pointer; font-size: 27px; font-weight: normal; letter-spacing: .02em; margin: 6px 0 22px; }
   #panneau h1::before { content: "✦"; display: block; color: var(--or2); font-size: 15px; margin-bottom: 10px; text-shadow: 0 0 12px rgba(243, 220, 156, .8); }
   #panneau h1::after { content: ""; display: block; width: 210px; height: 1px; margin: 16px auto 0;
     background: linear-gradient(90deg, transparent, var(--or) 35%, var(--or2) 50%, var(--or) 65%, transparent); }
@@ -77,8 +77,8 @@
     box-shadow: 0 1px 0 #fff8 inset, 0 16px 30px rgba(0, 0, 0, .5), 0 2px 4px rgba(0, 0, 0, .4); animation: deplier .5s cubic-bezier(.2, .9, .3, 1.2); }
   .papier.longue { text-align: left; font-style: normal; font-size: 17px; line-height: 1.55; padding: 28px 24px 22px; transform: rotate(-.4deg); }
   .papier.longue p { margin: 0 0 13px; }
-  .papier.longue video:last-child { margin-bottom: 0; }
-  .papier.longue:has(video:only-child) { padding: 12px; }
+  .papier.longue:has(video) { padding: 12px 12px 14px; }
+  .papier.longue video + small { margin: -8px 0 0; text-align: center; }
   .papier.longue video { display: block; width: 100%; aspect-ratio: 9 / 16; margin: 0 0 20px; border-radius: 6px; background: #000; box-shadow: 0 6px 16px rgba(0, 0, 0, .45); }
   .papier.longue p:first-child { font-style: italic; font-size: 19px; margin-bottom: 16px; }
   .papier.longue .signe { text-align: right; font-style: italic; font-size: 19px; margin: 20px 4px 0; }
