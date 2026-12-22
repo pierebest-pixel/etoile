@@ -17,7 +17,7 @@ window.TEXTES = {
   grottes: [
     { nom: "La salle blanche", type: "salle" },
     { nom: "Deuxième cadeau", type: "salle2" },
-    { nom: "Troisième cadeau", type: "piece", texte: "Cette pièce arrive bientôt." },
+    { nom: "Troisième cadeau", type: "salle3" },
     { nom: "Quatrième cadeau", type: "piece", texte: "Cette pièce arrive bientôt." },
     { nom: "Le musée de nous deux", type: "musee", texte: "Nos photos arrivent bientôt." },
     { nom: "Les tickets à gratter", type: "tickets" },
@@ -75,6 +75,19 @@ window.TEXTES = {
     premier: ["Mais avant, il y a celui du Père Noël : tu ne l'as pas encore choisi.", "Va le gagner dans la première grotte. Les trois autres t'attendront ici."],
     réseau: ["Les cadeaux sont coincés dans la cheminée. Vérifie ta connexion et reparle-moi."],
     tableau: ["Il te regarde avec son air innocent.", "Tu jurerais qu'il vient de cligner de l'œil."],
+  },
+
+  // La troisième grotte : la forge du Grinch mécanique. Le combat viendra après le dialogue.
+  salle3: {
+    accueil: [
+      "N'avance pas trop vite. Regarde le socle : il est vide.",
+      "Ton cadeau était là. Il l'a pris cette nuit.",
+      "Lui, c'est le Grinch mécanique. Il vole les Noëls des autres pour nourrir sa forge.",
+      "Il ne te le rendra pas gentiment. Pour le récupérer, il va falloir le battre.",
+    ],
+    rappel: ["Il tient encore ton cadeau, là, au bout de sa griffe.", "Prépare-toi. Le combat arrive bientôt."],
+    tableau: ["Il ne cligne pas des yeux. Il rougeoie.", "Dans sa main, ton cadeau. Il sait que tu l'as vu."],
+    panne: ["La porte de la forge est coincée. Vérifie ta connexion et réessaie."],
   },
 
   // « Bon pour » est gravé sur le billet, chaque phrase en est la suite (sauf le 3e, où est gravé « Ce billet dit »).

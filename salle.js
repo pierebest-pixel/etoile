@@ -5,7 +5,7 @@ import * as THREE from "three";
 export const salle = new THREE.Scene();
 salle.background = new THREE.Color(0xffffff);
 // Les mesures de la pièce, en mètres. Elle entre côté +z, le tableau est au fond côté -z.
-export const SALLE = { demiLargeur: 8.4, couloir: 2.35, zFond: -11.4, zPorte: 13.4, entrée: [0, 8.6], lui: [0, -1.5], lui2: [1.55, -9.7], zTableau: -9.6, zSortie: 11.8 };
+export const SALLE = { demiLargeur: 8.4, couloir: 2.35, zFond: -11.4, zPorte: 13.4, entrée: [0, 8.6], lui: [0, -1.5], lui2: [1.55, -9.7], lui3: [1.6, -7.7], zTableau: -9.6, zSortie: 11.8 };
 
 const L = 18, H = 11.6, P = 30;
 const ambiance = new THREE.HemisphereLight(0xffffff, 0xd6dcea, 2.0);
@@ -264,8 +264,9 @@ salle.add(cartel);
 export const TABLEAU = { l: LT, h: HT, y: YT, z: ZT };
 export function toileVide(image) { toile.material.map = image || image2; toile.material.needsUpdate = true; }   // le renne n'est plus dans le tableau
 export function habiller(n) {
-  cadre.visible = n !== 2;
-  cartel.visible = n !== 2;                                     // le cadre de bois a sa propre plaque
+  cadre.visible = cartel.visible = n === 1;                                    // le cadre de bois a sa propre plaque
+  lueur.visible = n !== 3;
+  for (const o of allée) o.visible = n !== 3;                  // le Grinch a mis son tapis, ses poteaux et ses lustres à la place
   toile.material.map = n === 2 ? image2 : image;
   cartel.material[4].map = n === 2 ? gravure2 : gravure;
 }
@@ -292,6 +293,7 @@ salle.add(chaleur);
 const ombreMur = new THREE.Mesh(new THREE.PlaneGeometry(L, H), new THREE.ShadowMaterial({ opacity: 0.2 }));
 ombreMur.position.set(0, H / 2, -P / 2 + 0.02); ombreMur.receiveShadow = true;
 salle.add(ombreMur);
+const avantAllée = salle.children.length;
 // un tapis d'apparat mène à lui : champ cramoisi semé de leurs étoiles, médaillons, rinceaux d'or, triple bordure, franges
 const LARG_TAPIS = 3.6, LONG_TAPIS = 25.2, Z_TAPIS = 0.9;
 const dessinTapis = (() => {
@@ -421,6 +423,8 @@ for (const c of [-1, 1]) {
   corde(c * 2.7, ZC, c * 2.7, zs[0]);
 }
 
+const allée = salle.children.slice(avantAllée);          // le tapis, les poteaux, les cordons... et plus bas les lustres
+
 // la porte par où elle est entrée : une ouverture de lumière bleutée dans le mur
 const porte = new THREE.Mesh(new THREE.PlaneGeometry(3, 4.6), new THREE.MeshBasicMaterial({ color: 0xcfe6ff }));
 porte.position.set(0, 2.3, P / 2 - 0.03); porte.rotation.y = Math.PI;
@@ -428,6 +432,7 @@ salle.add(porte);
 for (const [l, h, x, y] of [[3.4, 0.2, 0, 4.7], [0.2, 4.8, -1.6, 2.4], [0.2, 4.8, 1.6, 2.4]]) barre(l, h, 0.12, x, y, P / 2 - 0.06);
 
 // ---------- les lustres : trois grands lustres de bronze doré et de cristal, au-dessus du tapis et devant le tableau ----------
+const avantLustres = salle.children.length;
 const flammes = [];                               // tout ce qui éclaire, pour l'éteindre pendant la scène du tableau
 const lampe = new THREE.PointLight(0xffd9a0, 70, 26, 1.5);
 lampe.position.set(0, 7.4, -2);
@@ -509,6 +514,7 @@ salle.add(lampe);
     salle.add(nuée);
   }
 }
+allée.push(...salle.children.slice(avantLustres).filter((o) => !o.isLight));
 
 // ---------- le son, fabriqué sur place ----------
 let ctx = null;
