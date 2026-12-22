@@ -22,7 +22,7 @@ window.TEXTES = {
     { nom: "Le musée de nous deux", type: "musee", texte: "Nos photos arrivent bientôt." },
     { nom: "Les tickets à gratter", type: "tickets" },
     { nom: "La boîte à mots", type: "bocal" },
-    { nom: "Deux lumières", type: "video", texte: "La vidéo arrive bientôt." },
+    { nom: "Deux lumières", type: "video", texte: "" },
   ],
 
   // La salle blanche : trois devinettes donnent trois mots, qui lui rappellent sa phrase. Elle va ensuite la redire au tableau.
@@ -190,6 +190,12 @@ window.TEXTES = {
     téléphoneNon: "Les notifications sont refusées pour cette appli. Tu peux les autoriser dans Réglages › Notifications.",
     téléphoneAbsent: "Pour recevoir les mots, ajoute d'abord l'appli à ton écran d'accueil et ouvre-la depuis son icône.",
     téléphoneRaté: "L'inscription n'a pas abouti. Vérifie ta connexion et réessaie.",
+  },
+  // « Deux lumières » : les phrases de l'intro [début, fin (en secondes), phrase], puis les boutons du film.
+  lumières: {
+    mots: [[3.4, 6.2, "Deux lumières se cherchaient."], [7.6, 10.4, "Elles se sont croisées, sans se voir."], [12.3, 15.4, "Puis l'une a brillé pour l'autre."]],
+    passer: "Passer l'intro", lancer: "Lancer le film", reprendre: "Reprendre", revoir: "Revoir le film", sortir: "Retour à la clairière",
+    attente: "Le film arrive…", réseau: "Ce film n'est pas encore gardé sur le téléphone : il lui faut du réseau.",
   },
   // Les lettres. « ouvre » : la date à partir de laquelle elle peut la lire (année-mois-jour). Sans date : quand elle veut.
   // « texte » : un paragraphe par ligne. « signe » : la signature, en bas à droite. « video » : un film à regarder, au-dessus de la lettre.

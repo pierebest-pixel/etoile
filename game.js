@@ -1,3 +1,4 @@
+import * as lumières from "./lumieres.js";
 import * as THREE from "three";
 import { GLTFLoader } from "./lib/loaders/GLTFLoader.js";
 import { scene, camera, renderer, grottes, obstacles, allumer, animer, cible, LIMITE } from "./decor.js";
@@ -530,7 +531,7 @@ function direLaPhrase() {                       // devant le tableau : les morce
 // La date du jour. ?date=2027-02-14 la remplace, pour essayer les lettres et la boîte sans attendre.
 // Dans l'appli installée, cinq touches sur le titre du menu font croire qu'on est le 14 février 2027, jusqu'à la fermeture de l'appli.
 const ESSAI = "clairiere:essai-date";
-const VERSION = "0.35";
+const VERSION = "0.36";
 const aujourdhui = () => { const d = départ.get("date") || sessionStorage.getItem(ESSAI); return d ? new Date(d + "T12:00") : new Date(); };
 // Le 1er janvier 2027 est un vendredi : la semaine 0 va du 1er au 3, puis chaque lundi en ouvre une nouvelle (52 = du 27 au 31 décembre).
 const semaineDe = (d) => Math.floor((Math.round((new Date(2027, d.getMonth(), d.getDate()) - new Date(2027, 0, 1)) / 864e5) + 4) / 7);
@@ -641,6 +642,11 @@ function entrer(g) {
     vues.add(g.i); localStorage.setItem("clairiere:vues", JSON.stringify([...vues])); allumer(vues);
     return entrerSalle(g.def.type === "salle2" ? 2 : 1);
   }
+  if (g.def.type === "video") {                  // les deux lumières, puis le film
+    vues.add(g.i); localStorage.setItem("clairiere:vues", JSON.stringify([...vues])); allumer(vues);
+    ouvert = true; $("agir").hidden = true; for (const c of cibles) c.barre.hidden = true;
+    return lumières.lancer({ textes: T.lumières, avecSon: Von.sound, copie: () => filmGardé("deux-lumieres.mp4"), fin: () => { ouvert = false; images = 0; depuis = performance.now(); horloge.getDelta(); } });
+  }
   ouvert = true;
   for (const c of cibles) c.barre.hidden = true;
   vues.add(g.i);
@@ -721,7 +727,7 @@ $("menu").onclick = () => panneau("Menu", menu);
 // Les films des lettres, gardés à part sur le téléphone (appli installée seule). À chaque ouverture, on réessaie ceux qui manquent.
 const FILMS = "films-etoile";
 const filmGardé = async (f) => { const r = "caches" in window && await (await caches.open(FILMS)).match(f); return r ? r.blob() : null; };
-if (Von.autonome && "caches" in window) for (const env of T.enveloppes) if (env.video) caches.open(FILMS).then(async (c) => { if (!(await c.match(env.video))) await c.add(env.video); }).catch(() => {});
+if (Von.autonome && "caches" in window) for (const f of ["deux-lumieres.mp4", ...T.enveloppes.map((e) => e.video).filter(Boolean)]) caches.open(FILMS).then(async (c) => { if (!(await c.match(f))) await c.add(f); }).catch(() => {});
 let touches5 = 0;
 $("titre").onclick = () => {
   if (dernier !== "menu" || ++touches5 < 5) return;

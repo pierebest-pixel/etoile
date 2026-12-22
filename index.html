@@ -194,6 +194,25 @@
   #morceaux button { padding: 11px 15px; border-radius: 12px; }
   #morceaux button:disabled { opacity: .2; }
   /* la scène du tableau : il blanchit et ses yeux rougissent, noir et silence, puis trois visages de plus en plus près */
+  #lumieres { position: absolute; inset: 0; z-index: 22; overflow: hidden; background: #000; transition: opacity .4s; touch-action: manipulation; }
+  #lumieres.part { opacity: 0; pointer-events: none; }
+  #lumieres .toile { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity 1.4s .9s; }
+  #lumieres.film .toile { opacity: 0; }
+  #lumieres video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .5s; }
+  #lumieres.film video { opacity: 1; }
+  #lumieres .fond { position: absolute; left: -12%; top: -12%; width: 124%; height: 124%; filter: blur(26px) brightness(.55); opacity: 0; transition: opacity 1.5s; }
+  #lumieres.film .fond { opacity: 1; }
+  #lumieres .mot { position: absolute; left: 24px; right: 24px; bottom: calc(18% + env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: 21px; font-style: italic; line-height: 1.35; color: #f3f7ff; text-shadow: 0 1px 3px rgba(0, 6, 30, .9), 0 0 18px rgba(0, 10, 50, .9); opacity: 0; transition: opacity .7s; pointer-events: none; }
+  #lumieres .mot.la { opacity: 1; }
+  #lumieres button { font: inherit; cursor: pointer; }
+  #lumieres .fermer { position: absolute; right: 16px; top: calc(16px + env(safe-area-inset-top)); width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .3); background: rgba(6, 12, 34, .5); color: #e9f0ff; font-size: 17px; }
+  #lumieres .passer { position: absolute; right: 16px; bottom: calc(24px + env(safe-area-inset-bottom)); padding: 11px 18px; border-radius: 22px; border: 1px solid rgba(255, 255, 255, .3); background: rgba(6, 12, 34, .5); color: #e9f0ff; font-size: 15px; }
+  #lumieres .choix { position: absolute; left: 0; right: 0; bottom: calc(13% + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  #lumieres .choix button { min-width: 240px; padding: 14px 24px; border-radius: 28px; border: 1.5px solid #d8b566; background: rgba(12, 20, 56, .88); color: #fff6df; font-size: 18px; }
+  #lumieres .choix button.discret { border-color: rgba(255, 255, 255, .28); color: #dfe8ff; }
+  #lumieres .barre { position: absolute; left: 24px; right: 24px; bottom: calc(30px + env(safe-area-inset-bottom)); height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .25); overflow: hidden; }
+  #lumieres .barre i { display: block; height: 100%; width: 0; background: #e9c97a; }
+  #lumieres [hidden] { display: none; }
   #cine { position: absolute; inset: 0; z-index: 20; overflow: hidden; background: #000; }
   #cine.regarde { background: radial-gradient(ellipse at 50% 42%, transparent 30%, rgba(10, 0, 2, .0) 60%); animation: etau 5s ease-in forwards; }
   @keyframes etau { from { box-shadow: inset 0 0 0 0 #000; } to { box-shadow: inset 0 0 120px 60px #060001; } }
@@ -256,6 +275,7 @@
   <div class="pastille"><svg viewBox="0 0 24 24"><path d="M12 0l2.2 7 6.3-3.5L17 9.8l7 2.2-7 2.2 3.5 6.3-6.3-3.5L12 24l-2.2-7-6.3 3.5L7 14.2 0 12l7-2.2L3.5 3.5 9.8 7z"/></svg></div>
   <div class="texte"><small></small><b>Ton mot de la semaine</b><q></q><span>Touche pour le garder</span></div></div>
 <div id="cine" hidden></div>
+<div id="lumieres" hidden></div>
 <div id="combat" hidden><canvas width="160" height="240"></canvas></div>
 <div id="panneau" hidden>
   <h1 id="titre"></h1>
