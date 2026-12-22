@@ -68,7 +68,12 @@ window.TEXTES = {
     suite: ["Tu l'avais ! Il t'a glissé entre les doigts.", "Il s'est sauvé dans le ciel. Reparle-moi quand tu as du réseau, et va le chercher."],
     reprise: "Il s'est sauvé dans le ciel. Tu vas le chercher ?",
     encore: "Tu l'as attrapé deux fois. Tu veux lui courir après encore un peu ?",
-    gagné: ["Deux fois ! Jusque sur la lune, en plus.", "Un défi est un défi : trois cadeaux t'attendent. Laisse-moi juste le temps de les installer."],
+    gagné: ["Deux fois ! Jusque sur la lune, en plus.", "Un défi est un défi."],
+    choix: ["Voilà les trois qui restent.", "Approche-toi de celui qui t'appelle, et choisis-le. Prends ton temps : il n'y a pas de mauvais choix."],
+    sûre: "Le cadeau n° {n}. C'est lui que tu veux ?",
+    offert: (n) => ["Le cadeau n° " + n + ". Je le savais.", "Il reste fermé ici : le vrai, c'est moi qui te le donne.", "Montre-moi cet écran : il est à toi."],
+    premier: ["Mais avant, il y a celui du Père Noël : tu ne l'as pas encore choisi.", "Va le gagner dans la première grotte. Les trois autres t'attendront ici."],
+    réseau: ["Les cadeaux sont coincés dans la cheminée. Vérifie ta connexion et reparle-moi."],
     tableau: ["Il te regarde avec son air innocent.", "Tu jurerais qu'il vient de cligner de l'œil."],
   },
 

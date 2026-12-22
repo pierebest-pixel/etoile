@@ -5,6 +5,7 @@ import { salle, SALLE, TABLEAU, toileVide, cinématique, animerCiné } from "./s
 import { décorerSalle, animerNoël } from "./noel.js";
 import { combat } from "./combat.js";
 import * as course from "./course.js";
+import * as cadeaux from "./cadeaux.js";
 import { sauteuse, GRAVITÉ, ÉLAN } from "./saut.js";
 
 const T = window.TEXTES;
@@ -326,6 +327,24 @@ function entrerSalle(n = 1) {
   elle.position.set(SALLE.entrée[0], 0, SALLE.entrée[1]); elle.rotation.y = Math.PI;
   lui.position.set(place[0], 0, place[1]); lui.rotation.y = 0;
   lacet = 0; plongée = 0.16;
+  cadeaux.cacher();
+  if (n === 2 && étape() === 2) { placerLui(); if (cadeaux.choisi()) montrerChoisi(); else if (premierPris()) cadeaux.installer(cadeaux.restants(), { avecSon: Von.sound }).catch(() => {}); }
+}
+// Les coffrets : ils montent du sol après la victoire, elle s'approche de l'un d'eux et le choisit. Rien ne s'ouvre à l'écran : le vrai est entre ses mains à lui.
+const premierPris = () => +(localStorage.getItem("clairiere:cadeau1") || 0) > 0;
+const placerLui = () => { if (numéro === 2 && étape() === 2) lui.position.set(2.15, 0, -5.9); };       // il se met de côté, pour laisser voir les coffrets
+function apporter() {
+  if (!premierPris()) return dire(T.salle2.premier);           // ici il n'y en a jamais plus de trois : elle choisit d'abord celui du Père Noël
+  cadeaux.installer(cadeaux.restants(), { arrivée: true, avecSon: Von.sound, puis: () => dire(T.salle2.choix) }).catch(() => dire(T.salle2.réseau));
+}
+function montrerChoisi() { cadeaux.installer([cadeaux.choisi()], { avecSon: Von.sound }).catch(() => {}); }
+function choisirCadeau(n) {
+  demander(T.salle2.sûre.replace("{n}", n), ["Oui, celui-là", "Attends…"], (i) => {
+    $("dialogue").hidden = true; question = false; répliques = null;
+    if (i) return;
+    localStorage.setItem("clairiere:cadeau2", n);
+    cadeaux.choisir(n, () => dire(T.salle2.offert(n)));
+  });
 }
 // Le défi du renne : il jaillit du tableau, elle le poursuit à l'intérieur.
 const étape = () => +(localStorage.getItem("clairiere:renne") || 0);       // 0 : jamais attrapé, 1 : une fois, 2 : les deux
@@ -343,7 +362,7 @@ async function lancerCourse(direct = false, n = 1) {
     course.entrer(m, elle, animElle, corps, Von.sound, () => {
       if (!départ.get("course")) localStorage.setItem("clairiere:renne", Math.max(étape(), m));
       if (m === 1) return auCiel();               // il file vers la lune : elle le suit aussitôt
-      revenir(T.salle2.gagné);
+      cadeaux.cacher(); revenir(T.salle2.gagné, cadeaux.choisi() ? montrerChoisi : apporter);
     }, camera);
   };
   const auCiel = async () => {
@@ -351,10 +370,10 @@ async function lancerCourse(direct = false, n = 1) {
     try { await course.préparerCiel(renderer); } catch { ouvert = false; course.quitter(); return revenir(T.salle2.suite); }
     ouvert = false; images = 0; depuis = performance.now(); courir(2);
   };
-  const revenir = (texte) => {
+  const revenir = (texte, puis = null) => {
     document.body.classList.remove("en-course"); lieu = "salle"; salle.add(elle); enAir = false; elle.position.y = 0;
-    elle.position.set(0, 0, -6.6); elle.rotation.y = Math.PI; lacet = 0; plongée = 0.16; $("voile").classList.remove("plein");
-    dire(texte);
+    elle.position.set(0, 0, -3.4); elle.rotation.y = Math.PI; lacet = 0; plongée = 0.16; $("voile").classList.remove("plein"); placerLui();
+    dire(texte, puis);
   };
   const dedans = () => { courir(n); if (n === 1) course.préparerCiel(renderer).catch(() => {}); };
   if (direct) return dedans();
@@ -367,9 +386,13 @@ function sortirSalle() {
   for (const r of rayons) scene.add(r.g, r.bouche, r.impact);
   elle.position.copy(dehors.elle); lui.position.copy(dehors.lui);
 }
+let parléCadeau = false;                          // après son choix, il le rappelle une fois sur deux ; l'autre fois, il propose de rejouer
 function parlerSalle() {
   if (numéro === 2) {
     if (étape() === 0) return dire(T.salle2.accueil, lancerCourse);
+    if (étape() === 2 && !cadeaux.choisi()) return cadeaux.prêts() ? dire(T.salle2.choix) : apporter();
+    if (étape() === 2 && !parléCadeau) { parléCadeau = true; return dire(T.salle2.offert(cadeaux.choisi())); }
+    parléCadeau = false;
     return demander(étape() === 1 ? T.salle2.reprise : T.salle2.encore, étape() === 1 ? ["Dans le ciel", "Tout reprendre"] : ["Le village", "Le ciel", "Plus tard"], (i) => {
       $("dialogue").hidden = true; question = false; répliques = null;
       if (étape() === 1) lancerCourse(false, i === 0 ? 2 : 1); else if (i < 2) lancerCourse(false, i + 1);
@@ -439,7 +462,7 @@ function direLaPhrase() {                       // devant le tableau : les morce
 // La date du jour. ?date=2027-02-14 la remplace, pour essayer les lettres et la boîte sans attendre.
 // Dans l'appli installée, cinq touches sur le titre du menu font croire qu'on est le 14 février 2027, jusqu'à la fermeture de l'appli.
 const ESSAI = "clairiere:essai-date";
-const VERSION = "0.31";
+const VERSION = "0.32";
 const aujourdhui = () => { const d = départ.get("date") || sessionStorage.getItem(ESSAI); return d ? new Date(d + "T12:00") : new Date(); };
 // Le 1er janvier 2027 est un vendredi : la semaine 0 va du 1er au 3, puis chaque lundi en ouvre une nouvelle (52 = du 27 au 31 décembre).
 const semaineDe = (d) => Math.floor((Math.round((new Date(2027, d.getMonth(), d.getDate()) - new Date(2027, 0, 1)) / 864e5) + 4) / 7);
@@ -755,7 +778,7 @@ renderer.setAnimationLoop(() => {
   const saute = sauteVoulu; sauteVoulu = false;
   if (lieu === "course") {
     lacet = course.avancer(dt, { dir, force, sprinte, saute, lacet, plongée, libre: doigtGauche === null && !vue.x && performance.now() - dernierRegard > 1400 }, camera);
-    if (lieu !== "course") return;
+    if (lieu !== "course") { lacet = 0; return; }        // de retour dans la salle, face au tableau
     $("manette").hidden = false; cible_ = course.peutAttraper() ? course.attraper : null;
     $("agir").hidden = !cible_; if (cible_) $("agir").textContent = "Attraper !";
     renderer.render(course.monde, camera);
@@ -776,6 +799,7 @@ renderer.setAnimationLoop(() => {
     p.z += mz * vitesse * dt;
     if (lieu === "salle") {
       p.x = Math.max(-SALLE.couloir, Math.min(SALLE.couloir, p.x));     // elle reste sur le tapis, entre les cordons
+      if (numéro === 2) cadeaux.repousser(p);
       p.z = Math.max(SALLE.zFond, Math.min(SALLE.zPorte, p.z));
     } else if (p.length() > LIMITE) p.setLength(LIMITE);
     for (const o of lieu === "salle" ? [{ x: lui.position.x, z: lui.position.z, r: 0.75 }] : obstacles) {          // on ne traverse ni la glace ni les cibles
@@ -833,7 +857,7 @@ renderer.setAnimationLoop(() => {
     camera.position.y = Math.min(8.5, camera.position.y);
   }
   camera.lookAt(elle.position.x, 2.2, elle.position.z);
-  if (lieu === "dehors") animer(horloge.elapsedTime, dt, elle.position); else animerNoël(horloge.elapsedTime, dt);
+  if (lieu === "dehors") animer(horloge.elapsedTime, dt, elle.position); else { animerNoël(horloge.elapsedTime, dt); cadeaux.animer(horloge.elapsedTime, dt, elle.position); }
 
   // rayons, gerbes de glace, cibles
   for (const r of rayons) {
@@ -871,13 +895,14 @@ renderer.setAnimationLoop(() => {
   let libellé = "";
   const proche = lieu === "dehors" && grottes.find((g) => g.pos.distanceTo(elle.position) < 7.2);
   if (proche) { cible_ = () => entrer(proche); libellé = "Entrer : " + proche.def.nom; }
+  else if (lieu === "salle" && numéro === 2 && cadeaux.prochain(elle.position)) { const n = cadeaux.prochain(elle.position); cible_ = () => choisirCadeau(n); libellé = "Choisir le cadeau n° " + n; }
   else if (écartLui < 3) { cible_ = () => (lieu === "salle" ? parlerSalle() : dire(T.parler)); libellé = "Lui parler"; }
   else if (lieu === "salle" && elle.position.z < SALLE.zTableau) {
     const prête = mots.size >= T.salle.devinettes.length;
     cible_ = () => (numéro === 2 ? dire(T.salle2.tableau) : prête ? direLaPhrase() : dire(T.salle.tableauFermé));
     libellé = prête && numéro === 1 ? "Dire le mot de passe" : "Regarder le tableau";
   } else if (lieu === "salle" && elle.position.z > SALLE.zSortie) { cible_ = sortirSalle; libellé = "Sortir"; }
-  $("agir").hidden = !cible_ || !!répliques;
+  $("agir").hidden = !cible_ || !!répliques || (lieu === "salle" && cadeaux.occupé());
   if (cible_) $("agir").textContent = libellé;
 
   renderer.render(lieu === "salle" ? salle : scene, camera);
