@@ -23,13 +23,13 @@ const POSES = {
 for (let k = 0; k < 14; k++) { const s = k % 2 ? 1 : -1, z = -12 + Math.floor(k / 2) * 3.4; POSES[k % 4 < 2 ? "lampion" : "lampion2"].push([s * (4.9 + (k * 7 % 5) * 0.55), 11.6, z, 0, 1.05 + (k % 3) * 0.2, 1, 1.6 + (k * 5 % 7) * 0.32]); }
 export const OBSTACLES = [{ x: -5.5, z: -7.6, r: 1.9 }, { x: 5.4, z: -6.6, r: 1.7 }, { x: -4, z: 0.6, r: 0.9 }, { x: 4, z: 0.6, r: 0.9 }];
 
-let groupe = null, toiles = [], flocons = null, prêt = null, lustre = null, diable = null, bottes = null, vue = -1; const lampions = [];
+let groupe = null, toiles = [], flocons = null, prêt = null, lustre = null, diable = null, bottes = null, vue = -1, mort = false; const lampions = [];
 async function construire() {
   const image = (f, couleur = true) => new THREE.TextureLoader().loadAsync("lutin/" + f).then((t) => { if (couleur) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; } return t; });
   const noms = Object.keys(POSES), draco = new DRACOLoader().setDecoderPath("forge/draco/"), chargeur = new GLTFLoader().setDRACOLoader(draco);
   const [pièces, traits, [cadre, relief, tapis, halo, mur0, mur1]] = await Promise.all([
     Promise.all(noms.map((n) => chargeur.loadAsync(`lutin/${n}.glb`))),
-    Promise.all(["a", "b", "c", "d"].map((k) => image(`tableau4${k}.jpg`))),
+    Promise.all(["a", "b", "c", "d", "e"].map((k) => image(`tableau4${k}.jpg`))),
     Promise.all([image("cadre4.webp"), image("cadre4_relief.png", false), image("tapis4.webp"), image("halo.webp"), image("mur0.webp"), image("mur1.webp")])]);
   draco.dispose();
   const g = new THREE.Group(); g.visible = false; toiles = traits;
@@ -71,12 +71,12 @@ async function construire() {
 export const préparer = () => (prêt ||= construire().catch((e) => { prêt = null; throw e; }));
 export function montrer(oui) {
   if (groupe) groupe.visible = oui;
-  if (oui) { vue = 0; toileVide(toiles[0]); }
+  if (oui) { mort = localStorage.getItem("clairiere:pimprelin") === "1"; diable.visible = bottes.visible = !mort; vue = mort ? 4 : 0; toileVide(toiles[vue]); }
 }
 export function animer(t, dt) {
   if (!groupe || !groupe.visible) return;
   // la peinture redessinée à la main : trois encrages qui alternent, et de temps en temps le clin d'œil
-  const k = t % 6.5 > 5.8 ? 3 : Math.floor(t * 5) % 3;
+  const k = mort ? 4 : t % 6.5 > 5.8 ? 3 : Math.floor(t * 5) % 3;
   if (k !== vue) { vue = k; toileVide(toiles[k]); }
   for (const l of lampions) { l.o.rotation.z = Math.sin(t * 1.1 + l.ph) * 0.05; l.o.rotation.x = Math.sin(t * 0.8 + l.ph * 2) * 0.035; }
   lustre.rotation.y += dt * 0.12;

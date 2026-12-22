@@ -6,6 +6,7 @@ import { salle, SALLE, TABLEAU, toileVide, cinématique, animerCiné } from "./s
 import { décorerSalle, animerNoël } from "./noel.js";
 import * as grinch from "./grinch.js";
 import * as lutin from "./lutin.js";
+import * as toit from "./toit.js";
 import * as forge from "./forge.js";
 import * as prise from "./prise.js";
 import { combat } from "./combat.js";
@@ -299,14 +300,17 @@ addEventListener("keyup", (e) => { touches.delete(e.key); auClavier(); });
 
 // ---------- dialogue ----------
 let répliques = null, ensuite = null, question = false;
-function dire(lignes, puis = null) {          // « puis » : ce qui se passe quand il a fini de parler
+const parle = (qui) => { if (qui) $("dialogue").dataset.qui = qui; else delete $("dialogue").dataset.qui; };      // le nom de celui qui parle, quand ce n'est pas lui
+function dire(lignes, puis = null, qui = "") {          // « puis » : ce qui se passe quand il a fini de parler
+  parle(qui);
   répliques = lignes.slice(); ensuite = puis; question = false;
   $("replique").textContent = répliques.shift();
   $("choix").hidden = true; $("suite").hidden = false;
   $("dialogue").hidden = false;
   $("agir").hidden = true;
 }
-function demander(texte, choix, répondre) {     // il pose une question : elle touche une des réponses
+function demander(texte, choix, répondre, qui = "") {     // il pose une question : elle touche une des réponses
+  parle(qui);
   répliques = []; ensuite = null; question = true;
   $("replique").textContent = texte;
   $("suite").hidden = true;
@@ -344,6 +348,7 @@ function entrerSalle(n = 1) {
   lui.position.set(place[0], 0, place[1]); lui.rotation.y = 0;
   lacet = 0; plongée = 0.16;
   cadeaux.cacher();
+  if (n === 4 && tué()) { if (cadeaux.choisi4()) montrerChoisi4(); else if (tousPris()) cadeaux.installer(cadeaux.restants4(), { arrivée: true, avecSon: Von.sound }).catch(() => {}); }
   if (n === 3 && vaincu()) { placerLui3(); if (cadeaux.choisi3()) montrerChoisi3(); else if (premierPris() && cadeaux.choisi()) cadeaux.installer(cadeaux.restants3(), { avecSon: Von.sound }).catch(() => {}); }
   if (n === 2 && étape() === 2) { placerLui(); if (cadeaux.choisi()) montrerChoisi(); else if (premierPris()) cadeaux.installer(cadeaux.restants(), { avecSon: Von.sound }).catch(() => {}); }
 }
@@ -356,6 +361,7 @@ function apporter() {
 }
 function montrerChoisi() { cadeaux.installer([cadeaux.choisi()], { avecSon: Von.sound }).catch(() => {}); }
 function choisirCadeau(n) {
+  if (numéro === 4) { localStorage.setItem("clairiere:cadeau4", n); return cadeaux.choisir(n, () => dire(T.salle4.offert(n))); }      // le dernier : il n'y a plus à hésiter
   demander(T.salle2.sûre.replace("{n}", n), ["Oui, celui-là", "Attends…"], (i) => {
     $("dialogue").hidden = true; question = false; répliques = null;
     if (i) return;
@@ -406,7 +412,7 @@ function sortirSalle() {
 // La quatrième grotte, celle du lutin farceur : chargée elle aussi derrière le voile.
 async function entrerLutin() {
   ouvert = true; $("voile").classList.add("plein"); $("agir").hidden = true;
-  try { await Promise.all([lutin.préparer(), new Promise((r) => setTimeout(r, 560))]); entrerSalle(4); }
+  try { await Promise.all([lutin.préparer(), new Promise((r) => setTimeout(r, 560))]); entrerSalle(4); if (!tué()) toit.préparer(renderer).catch(() => {}); }
   catch { dire(T.salle4.panne); }
   ouvert = false; images = 0; depuis = performance.now(); $("voile").classList.remove("plein");
 }
@@ -463,9 +469,38 @@ function apporter3() {
   cadeaux.installer(cadeaux.restants3(), { arrivée: true, avecSon: Von.sound, puis: () => dire(T.salle3.choix) }).catch(() => dire(T.salle3.réseau));
 }
 function montrerChoisi3() { cadeaux.installer([cadeaux.choisi3()], { avecSon: Von.sound }).catch(() => {}); }
+// Le duel de Pimprelin : la toile l'aspire jusque sur son toit, elle remplit son carré avant lui, et la suite est une scène.
+const tué = () => localStorage.getItem("clairiere:pimprelin") === "1", tousPris = () => premierPris() && !!cadeaux.choisi() && !!cadeaux.choisi3();
+function apporter4() {
+  if (!tousPris()) return dire(T.salle4.premier);
+  cadeaux.installer(cadeaux.restants4(), { arrivée: true, avecSon: Von.sound, puis: () => dire(T.salle4.choix) }).catch(() => dire(T.salle4.réseau));
+}
+function montrerChoisi4() { cadeaux.installer([cadeaux.choisi4()], { avecSon: Von.sound }).catch(() => {}); }
+async function lancerToit(direct = false) {
+  $("manette").hidden = true; $("agir").hidden = true; ouvert = true; if (enMain) tenir("étui"); if (état !== "rangée") passer("rangée");
+  if (!direct) demander(T.salle4.attente, [], () => {});
+  let coffret; try { [coffret] = await Promise.all([cadeaux.coffret(cadeaux.restants4()[0]), toit.préparer(renderer)]); } catch { fermerQuestion(); ouvert = false; return dire(T.salle4.panneToit); }
+  fermerQuestion(); ouvert = false; enAir = false; elle.position.y = 0; lieu = "toit"; horloge.getDelta();
+  const monter = () => {
+    toit.entrer({ elle, lui_: lui, animElle, animLui, arme, tenir, dire, demander, fermer: fermerQuestion, coffret, son: Von.sound, essai: +(localStorage.getItem("clairiere:toit") || 1), noter: (n) => localStorage.setItem("clairiere:toit", n),
+      fin: async () => { if (!départ.get("toit")) localStorage.setItem("clairiere:pimprelin", "1"); await voiler(false); toit.quitter(); quitterToit(T.salle4.gagné, apporter4); }, partir: () => quitterToit(T.salle4.revenue) });
+    $("voile").className = "";
+  };
+  if (direct) return monter();
+  toit.avaler({ elle, animElle, animLui, son: Von.sound, fin: () => { $("voile").className = "plein noir vif"; setTimeout(monter, 320); } });
+}
+function quitterToit(texte, puis = null) {
+  lieu = "salle"; salle.add(elle, lui); lutin.montrer(true); if (enMain) tenir("étui"); animElle.libérer(); elle.scale.setScalar(1);
+  elle.position.set(0, 0, -3.6); elle.rotation.set(0, Math.PI, 0); lui.position.set(SALLE.lui4[0], 0, SALLE.lui4[1]); lui.rotation.set(0, 0, 0); lacet = 0; plongée = 0.16;
+  images = 0; depuis = performance.now(); horloge.getDelta(); $("voile").className = ""; dire(texte, puis);
+}
 let parléCadeau = false;                          // après son choix, il le rappelle une fois sur deux ; l'autre fois, il propose de rejouer
 function parlerSalle() {
-  if (numéro === 4) return dire(T.salle4.accueil);
+  if (numéro === 4) {
+    if (tué()) return cadeaux.choisi4() ? dire(T.salle4.offert(cadeaux.choisi4())) : cadeaux.prêts() ? dire(T.salle4.choix) : apporter4();
+    const défier = () => demander(T.salle4.défi, T.salle4.défiChoix, (i) => { fermerQuestion(); if (!i) lancerToit(); });
+    return +(localStorage.getItem("clairiere:toit") || 1) > 1 ? défier() : dire(T.salle4.accueil, défier);
+  }
   if (numéro === 3) {
     if (cadeaux.choisi3() && !parléCadeau) { parléCadeau = true; return dire(T.salle3.offert(cadeaux.choisi3())); }
     parléCadeau = false;
@@ -549,7 +584,7 @@ function direLaPhrase() {                       // devant le tableau : les morce
 // La date du jour. ?date=2027-02-14 la remplace, pour essayer les lettres et la boîte sans attendre.
 // Dans l'appli installée, cinq touches sur le titre du menu font croire qu'on est le 14 février 2027, jusqu'à la fermeture de l'appli.
 const ESSAI = "clairiere:essai-date";
-const VERSION = "0.39";
+const VERSION = "0.40";
 const aujourdhui = () => { const d = départ.get("date") || sessionStorage.getItem(ESSAI); return d ? new Date(d + "T12:00") : new Date(); };
 // Le 1er janvier 2027 est un vendredi : la semaine 0 va du 1er au 3, puis chaque lundi en ouvre une nouvelle (52 = du 27 au 31 décembre).
 const semaineDe = (d) => Math.floor((Math.round((new Date(2027, d.getMonth(), d.getDate()) - new Date(2027, 0, 1)) / 864e5) + 4) / 7);
@@ -849,6 +884,7 @@ Von.onResume(() => { pause = false; images = 0; depuis = performance.now(); horl
 renderer.setAnimationLoop(() => {
   const dt = Math.min(horloge.getDelta(), 0.05);
   if (lieu === "salle" && prise.enCours()) { if (pause) return; prise.animer(dt, camera); if (lieu === "salle") { grinch.animer(horloge.elapsedTime, dt); renderer.render(salle, camera); } return; }      // son bras sort du tableau
+  if (lieu === "toit") { if (!pause && !ouvert) { const vue_ = toit.animer(dt, horloge.elapsedTime, camera); if (vue_ === salle) lutin.animer(horloge.elapsedTime, dt); if (lieu === "toit") renderer.render(vue_, camera); } return; }      // le toit de Pimprelin tient la caméra
   if (animerCiné(camera)) {                      // la scène du tableau tient la caméra : les personnages continuent de respirer
     animElle.vivre(dt, false); animLui.vivre(dt, false);
     renderer.render(salle, camera);
@@ -1001,7 +1037,7 @@ renderer.setAnimationLoop(() => {
   else if (écartLui < 3) { cible_ = () => (lieu === "salle" ? parlerSalle() : dire(T.parler)); libellé = "Lui parler"; }
   else if (lieu === "salle" && elle.position.z < SALLE.zTableau) {
     const prête = mots.size >= T.salle.devinettes.length;
-    cible_ = () => (numéro === 4 ? dire(T.salle4.tableau) : numéro === 3 ? dire(T.salle3.tableau) : numéro === 2 ? dire(T.salle2.tableau) : prête ? direLaPhrase() : dire(T.salle.tableauFermé));
+    cible_ = () => (numéro === 4 ? dire(tué() ? T.salle4.tableauVide : T.salle4.tableau) : numéro === 3 ? dire(T.salle3.tableau) : numéro === 2 ? dire(T.salle2.tableau) : prête ? direLaPhrase() : dire(T.salle.tableauFermé));
     libellé = prête && numéro === 1 ? "Dire le mot de passe" : "Regarder le tableau";
   } else if (lieu === "salle" && elle.position.z > SALLE.zSortie) { cible_ = sortirSalle; libellé = "Sortir"; }
   if (!cible_ && câlin) { cible_ = course.caresser; libellé = "Caresser le renne"; }
@@ -1014,6 +1050,7 @@ renderer.setAnimationLoop(() => {
 if (étape() === 2) setTimeout(() => course.apprivoiser(renderer).catch(() => {}), 2500);      // la clairière d'abord, puis il arrive
 if (départ.get("forge")) { const p = +départ.get("forge"); entrerGrinch().then(() => lancerForge(true)).then(() => { if (p > 1) { forge.quitter(); duel(p); } }); }      // ?forge=1, 2 ou 3 : droit au duel, à cette phase
 else if (départ.get("salle") === "3") entrerGrinch();
+else if (départ.get("toit")) entrerLutin().then(() => lancerToit(true)).then(() => { window.essai = toit.essai; if (départ.get("toit") === "fin") toit.essai.scène(+départ.get("t") || 0); });      // ?toit=1 : droit au duel ; ?toit=fin : la scène qui le suit
 else if (départ.get("salle") === "4") entrerLutin();
 else if (départ.get("salle") || départ.get("combat")) entrerSalle(+départ.get("salle") === 2 ? 2 : 1);   // ?salle=2 : droit à la salle de Noël
 if (départ.get("combat")) lancerCombat(true);       // ?combat=1 : droit au combat, pour les réglages (le choix du cadeau n'est pas retenu)
