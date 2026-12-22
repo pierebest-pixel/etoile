@@ -69,13 +69,14 @@ window.TEXTES = {
     tableau: ["Il te regarde avec son air innocent.", "Tu jurerais qu'il vient de cligner de l'œil."],
   },
 
+  // « Bon pour » est gravé sur le billet : chaque phrase en est la suite.
   tickets: [
-    "Bon pour un dîner où tu choisis tout, même mon plat.",
-    "Bon pour un week-end surprise, rien que nous deux.",
-    "Bon pour un massage d'une heure, sans négociation.",
-    "Bon pour un mois de vaisselle. Oui, un mois entier.",
-    "Joker : tu as raison, et je le dis à voix haute.",
-    "Bon pour une soirée film de ton choix. Je ne critique pas.",
+    "un dîner où tu choisis tout, même mon plat.",
+    "un week-end surprise, rien que nous deux.",
+    "un massage d'une heure, sans négociation.",
+    "un mois de vaisselle. Oui, un mois entier.",
+    "un joker : tu as raison, et je le dis à voix haute.",
+    "une soirée film de ton choix. Je ne critique pas.",
   ],
 
   // Un mot par semaine en 2027 : 53 mots, dans l'ordre. Chaque semaine commence le lundi (la première, le vendredi 1er janvier).

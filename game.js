@@ -420,7 +420,7 @@ function direLaPhrase() {                       // devant le tableau : les morce
 // La date du jour. ?date=2027-02-14 la remplace, pour essayer les lettres et la boîte sans attendre.
 // Dans l'appli installée, cinq touches sur le titre du menu font croire qu'on est le 14 février 2027, jusqu'à la fermeture de l'appli.
 const ESSAI = "clairiere:essai-date";
-const VERSION = "0.27";
+const VERSION = "0.28";
 const aujourdhui = () => { const d = départ.get("date") || sessionStorage.getItem(ESSAI); return d ? new Date(d + "T12:00") : new Date(); };
 // Le 1er janvier 2027 est un vendredi : la semaine 0 va du 1er au 3, puis chaque lundi en ouvre une nouvelle (52 = du 27 au 31 décembre).
 const semaineDe = (d) => Math.floor((Math.round((new Date(2027, d.getMonth(), d.getDate()) - new Date(2027, 0, 1)) / 864e5) + 4) / 7);
@@ -431,32 +431,43 @@ function balise(nom, texte, parent) {
   if (parent) parent.append(e);
   return e;
 }
-function ticket(texte, parent) {
-  const t = balise("div", texte, parent);
-  t.className = "ticket";
-  const c = balise("canvas", "", t);
-  c.width = 400; c.height = 110;
-  const x = c.getContext("2d");
-  const or = x.createLinearGradient(0, 0, 400, 110);          // la pellicule : une feuille d'or brossé
-  for (const [k, c_] of [[0, "#8a6420"], [0.25, "#f3dc9c"], [0.45, "#b98a2e"], [0.7, "#f7e7b4"], [1, "#8a6420"]]) or.addColorStop(k, c_);
-  x.fillStyle = or; x.fillRect(0, 0, 400, 110);
-  x.strokeStyle = "rgba(255,255,255,.1)"; for (let k = -110; k < 400; k += 7) { x.beginPath(); x.moveTo(k, 110); x.lineTo(k + 110, 0); x.stroke(); }
-  x.strokeStyle = "rgba(60,40,6,.5)"; x.strokeRect(9.5, 9.5, 381, 91);
-  x.fillStyle = "#3a2806"; x.font = "600 15px sans-serif"; x.textAlign = "center"; x.letterSpacing = "5px";
-  x.fillText("✦  GRATTE ICI  ✦", 200, 61);
-  x.globalCompositeOperation = "destination-out";
+// Un billet à gratter : l'image gravée, le texte sur son parchemin, et la pellicule d'or qui s'arrache sous le doigt. Une fois gratté, il le reste.
+const grattés = new Set(JSON.parse(localStorage.getItem("clairiere:tickets") || "[]"));
+function ticket(texte, n, parent) {
+  const t = balise("div", "", parent), fond = balise("img", "", t);
+  t.className = "ticket"; fond.src = "billets/" + (n % 6 + 1) + ".webp"; fond.alt = "Billet n° " + (n + 1);
+  balise("p", texte, t);
+  if (grattés.has(n)) return;
+  const c = balise("canvas", "", t), x = c.getContext("2d", { willReadFrequently: true }), or = new Image();
+  c.width = 664; c.height = 242;
+  x.fillStyle = "#b98a2e"; x.fillRect(0, 0, 664, 242);              // l'or uni, le temps que la feuille gravée arrive : le texte ne se voit jamais avant
+  let avant = null;
+  or.onload = () => { if (!avant) x.drawImage(or, 0, 0); };
+  or.src = "billets/pellicule.webp";
   const gratter = (e) => {
-    if (!e.buttons && e.pointerType === "mouse") return;
-    const r = c.getBoundingClientRect();
-    x.beginPath();
-    x.arc((e.clientX - r.left) * 400 / r.width, (e.clientY - r.top) * 110 / r.height, 24, 0, 7);
-    x.fill();
+    if (e.type === "pointerdown") c.setPointerCapture(e.pointerId); else if (!avant || !c.hasPointerCapture(e.pointerId)) return;
+    const r = c.getBoundingClientRect(), p = [(e.clientX - r.left) * 664 / r.width, (e.clientY - r.top) * 242 / r.height], q = e.type === "pointerdown" ? p : avant;
+    x.globalCompositeOperation = "destination-out"; x.lineCap = "round"; x.lineWidth = 54;
+    x.beginPath(); x.moveTo(...q); x.lineTo(p[0] + 0.1, p[1]); x.stroke();
+    for (let k = 0; k < 16; k++) {                                  // les bords s'effritent
+      const f = Math.random(), a = Math.random() * 7, d = 24 + Math.random() * 15;
+      x.beginPath(); x.arc(q[0] + (p[0] - q[0]) * f + Math.cos(a) * d, q[1] + (p[1] - q[1]) * f + Math.sin(a) * d, 1 + Math.random() * 4, 0, 7); x.fill();
+    }
+    avant = p;
   };
-  c.addEventListener("pointerdown", gratter);
-  c.addEventListener("pointermove", gratter);
+  const lever = () => {                                             // assez gratté : le reste de la pellicule s'efface
+    const d = x.getImageData(0, 0, 664, 242).data;
+    let vide = 0, vus = 0;
+    for (let k = 3; k < d.length; k += 4 * 37) { vus++; if (d[k] < 40) vide++; }
+    if (vide / vus < 0.55 || grattés.has(n)) return;
+    grattés.add(n); localStorage.setItem("clairiere:tickets", JSON.stringify([...grattés]));
+    c.classList.add("parti"); setTimeout(() => c.remove(), 700);
+  };
+  c.addEventListener("pointerdown", gratter); c.addEventListener("pointermove", gratter);
+  c.addEventListener("pointerup", lever); c.addEventListener("pointercancel", lever);
 }
 const contenus = {
-  tickets(c) { T.tickets.forEach((t) => ticket(t, c)); },
+  tickets(c) { T.tickets.forEach((t, n) => ticket(t, n, c)); },
   // La boîte à mots : un mot par semaine, et un seul, du 1er janvier au 31 décembre 2027. Les lettres s'ouvrent à leur date.
   bocal(c) {
     const jour = aujourdhui(), tirés = JSON.parse(localStorage.getItem("clairiere:semaines") || "{}");
