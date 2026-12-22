@@ -420,7 +420,7 @@ function direLaPhrase() {                       // devant le tableau : les morce
 // La date du jour. ?date=2027-02-14 la remplace, pour essayer les lettres et la boîte sans attendre.
 // Dans l'appli installée, cinq touches sur le titre du menu font croire qu'on est le 14 février 2027, jusqu'à la fermeture de l'appli.
 const ESSAI = "clairiere:essai-date";
-const VERSION = "0.28";
+const VERSION = "0.29";
 const aujourdhui = () => { const d = départ.get("date") || sessionStorage.getItem(ESSAI); return d ? new Date(d + "T12:00") : new Date(); };
 // Le 1er janvier 2027 est un vendredi : la semaine 0 va du 1er au 3, puis chaque lundi en ouvre une nouvelle (52 = du 27 au 31 décembre).
 const semaineDe = (d) => Math.floor((Math.round((new Date(2027, d.getMonth(), d.getDate()) - new Date(2027, 0, 1)) / 864e5) + 4) / 7);
@@ -433,10 +433,16 @@ function balise(nom, texte, parent) {
 }
 // Un billet à gratter : l'image gravée, le texte sur son parchemin, et la pellicule d'or qui s'arrache sous le doigt. Une fois gratté, il le reste.
 const grattés = new Set(JSON.parse(localStorage.getItem("clairiere:tickets") || "[]"));
-function ticket(texte, n, parent) {
+function ticket(billet, n, parent) {
+  const texte = billet.texte || billet, date = billet.ouvre && new Date(billet.ouvre + "T00:00");
   const t = balise("div", "", parent), fond = balise("img", "", t);
   t.className = "ticket"; fond.src = "billets/" + (n % 6 + 1) + ".webp"; fond.alt = "Billet n° " + (n + 1);
-  balise("p", texte, t);
+  if (date && aujourdhui() < date) {                                // pas encore : la pellicule est sanglée de velours et cachetée, et le texte n'est pas dessous
+    const s = balise("div", "", t); s.className = "scellé";
+    balise("span", "Scellé jusqu'au " + enClair(date), s);
+    return;
+  }
+  balise("p", texte, t).className = texte.length > 65 ? "long" : "";
   if (grattés.has(n)) return;
   const c = balise("canvas", "", t), x = c.getContext("2d", { willReadFrequently: true }), or = new Image();
   c.width = 664; c.height = 242;

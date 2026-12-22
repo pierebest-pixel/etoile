@@ -69,13 +69,14 @@ window.TEXTES = {
     tableau: ["Il te regarde avec son air innocent.", "Tu jurerais qu'il vient de cligner de l'œil."],
   },
 
-  // « Bon pour » est gravé sur le billet : chaque phrase en est la suite.
+  // « Bon pour » est gravé sur le billet, chaque phrase en est la suite (sauf le 3e, où est gravé « Ce billet dit »).
+  // « ouvre » : la date à partir de laquelle il peut être gratté (année-mois-jour) ; avant, il est scellé.
   tickets: [
-    "un dîner où tu choisis tout, même mon plat.",
-    "un week-end surprise, rien que nous deux.",
-    "un massage d'une heure, sans négociation.",
-    "un mois de vaisselle. Oui, un mois entier.",
-    "un joker : tu as raison, et je le dis à voix haute.",
+    { ouvre: "2027-02-14", texte: "un dîner où tu choisis tout, même mon plat." },
+    { ouvre: "2027-04-19", texte: "un week-end surprise, rien que nous deux." },
+    "tu me dois un restaurant.",
+    "un dîner aux chandelles, avec plats au choix que je prépare.",
+    "un joker : tu as raison, et je le dis à voix haute (valable en dispute, promis).",
     "une soirée film de ton choix. Je ne critique pas.",
   ],
 

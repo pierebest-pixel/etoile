@@ -67,9 +67,12 @@
   /* les billets à gratter : l'image gravée (900 × 1200), et sa fenêtre posée exactement dessus */
   .ticket { position: relative; width: calc(100% + 16px); margin: 0 -8px 26px; aspect-ratio: 3 / 4; container-type: inline-size; filter: drop-shadow(0 14px 20px rgba(0, 0, 0, .55)); }
   .ticket img { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .ticket p, .ticket canvas { position: absolute; left: 13.11%; top: 61.83%; width: 73.78%; height: 20.17%; box-sizing: border-box; }
+  .ticket p, .ticket canvas, .ticket .scellé { position: absolute; left: 13.11%; top: 61.83%; width: 73.78%; height: 20.17%; box-sizing: border-box; }
   .ticket p { margin: 0; padding: 0 5%; display: grid; place-items: center; font-style: italic; font-weight: 600; font-size: 5cqw; line-height: 1.32; color: #4a1816; text-wrap: balance; }
   .ticket canvas { border-radius: 1.6cqw; touch-action: none; cursor: pointer; filter: drop-shadow(0 2px 2px rgba(40, 18, 4, .6)); transition: opacity .6s; }
+  .ticket .scellé { background: url(billets/scellee.webp) center / 100% 100%; border-radius: 1.6cqw; box-shadow: inset 0 0 8px rgba(20, 8, 2, .7); }
+  .ticket .scellé span { position: absolute; left: 0; right: 0; top: 82.6%; transform: translateY(-50%); text-align: center; white-space: nowrap; font-size: 3.1cqw; font-weight: 600; letter-spacing: .03em; color: #f3cf7e; text-shadow: 0 1px 1px #000; }
+  .ticket p.long { font-size: 4.15cqw; }
   .ticket canvas.parti { opacity: 0; }
   /* un papier : le mot du jour, ou une lettre dépliée */
   .papier { position: relative; margin: 16px 6px; padding: 26px 22px; border-radius: 4px; color: #2b2218; font-size: 21px; font-style: italic; line-height: 1.5;
