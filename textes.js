@@ -143,9 +143,30 @@ window.TEXTES = {
     téléphoneRaté: "L'inscription n'a pas abouti. Vérifie ta connexion et réessaie.",
   },
   // Les lettres. « ouvre » : la date à partir de laquelle elle peut la lire (année-mois-jour). Sans date : quand elle veut.
+  // « texte » : un paragraphe par ligne. « signe » : la signature, en bas à droite. « video » : un film à regarder, au-dessus de la lettre.
   enveloppes: [
-    { titre: "Pour ton anniversaire", ouvre: "2027-04-19", texte: "Joyeux anniversaire, mon amour. (à écrire)" },
-    { titre: "Pour la Saint-Valentin", ouvre: "2027-02-14", texte: "(à écrire)" },
-    { titre: "Pour un jour où ça ne va pas", texte: "Respire. Je suis là, et ça va passer. (à écrire)" },
+    { titre: "Pour ton anniversaire", ouvre: "2027-04-19", signe: "Moi", texte: [
+      "Mon cœur,",
+      "Joyeux anniversaire.",
+      "Aujourd'hui, c'est le jour où tu es arrivée, et je trouve qu'on ne remercie pas assez ce jour-là. Alors merci à lui.",
+      "Un an de plus. Je t'ai regardée cette année : tu as avancé, tu as douté, tu as recommencé, et tu t'en es sortie à chaque fois. Tu ne t'en rends pas toujours compte. Moi si, et je suis fier de toi.",
+      "Je te souhaite une année où tu oses demander ce que tu veux, où tu te reposes sans culpabiliser, et où tu te vois enfin un peu comme je te vois.",
+      "Et je me souhaite, à moi, d'être encore là pour le prochain, et pour tous ceux d'après.",
+      "Souffle bien tes bougies. Ton vœu, je ne veux pas le connaître : je veux juste t'aider à ce qu'il arrive.",
+      "Joyeux anniversaire, mon amour.",
+    ] },
+    { titre: "Pour la Saint-Valentin", ouvre: "2027-02-14", video: "saint-valentin.mp4", texte: [] },
+    { titre: "Pour un jour où ça ne va pas", signe: "Moi", texte: [
+      "Mon cœur,",
+      "Si tu ouvres cette lettre, c'est que la journée est mauvaise. Alors d'abord : respire. Une fois. Encore une.",
+      "Je ne sais pas ce qui s'est passé. Peut-être quelque chose de grave, peut-être rien du tout, juste un jour où tout pèse. Les deux comptent. Tu n'as pas à mériter d'aller mal.",
+      "Voilà ce que je sais, et qui reste vrai même aujourd'hui.",
+      "Tu as déjà traversé des jours comme celui-ci. Tous, sans exception.",
+      "Ce que tu ressens ce soir n'est pas ce que tu vaux.",
+      "Tu n'as rien à régler maintenant. Ça peut attendre demain.",
+      "Et tu n'es pas seule. Écris-moi, appelle-moi, ou viens : je ne te demanderai pas d'expliquer.",
+      "Mange quelque chose, bois un verre d'eau, mets-toi au chaud. Le reste, on le regardera ensemble.",
+      "Je t'aime, aujourd'hui aussi. Surtout aujourd'hui.",
+    ] },
   ],
 };

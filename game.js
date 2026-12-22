@@ -369,7 +369,9 @@ function direLaPhrase() {                       // devant le tableau : les morce
 
 // ---------- panneaux des grottes ----------
 // La date du jour. ?date=2027-02-14 la remplace, pour essayer les lettres et la boîte sans attendre.
-const aujourdhui = () => (départ.get("date") ? new Date(départ.get("date") + "T12:00") : new Date());
+// Dans l'appli installée, cinq touches sur le titre du menu font croire qu'on est le 14 février 2027, jusqu'à la fermeture de l'appli.
+const ESSAI = "clairiere:essai-date";
+const aujourdhui = () => { const d = départ.get("date") || sessionStorage.getItem(ESSAI); return d ? new Date(d + "T12:00") : new Date(); };
 // Le 1er janvier 2027 est un vendredi : la semaine 0 va du 1er au 3, puis chaque lundi en ouvre une nouvelle (52 = du 27 au 31 décembre).
 const semaineDe = (d) => Math.floor((Math.round((new Date(2027, d.getMonth(), d.getDate()) - new Date(2027, 0, 1)) / 864e5) + 4) / 7);
 const enClair = (d) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
@@ -439,7 +441,10 @@ const contenus = {
       let feuille = null;
       l.onclick = () => {
         if (feuille) { feuille.remove(); feuille = null; return; }
-        feuille = balise("div", env.texte, null); feuille.className = "papier"; l.after(feuille);
+        feuille = balise("div", "", null); feuille.className = "papier longue"; l.after(feuille);      // une vraie lettre : son film s'il y en a un, ses paragraphes, puis la signature
+        if (env.video) { const v = balise("video", "", feuille); v.src = env.video; v.poster = env.video.replace(".mp4", ".jpg"); v.controls = true; v.playsInline = true; v.preload = "none"; }
+        for (const p of [].concat(env.texte)) balise("p", p, feuille);
+        if (env.signe) balise("p", env.signe, feuille).className = "signe";
         l.classList.add("brisee"); lues.add(n); localStorage.setItem("clairiere:lettres", JSON.stringify([...lues]));
       };
     });
@@ -529,6 +534,13 @@ function menu(c) {
   ex.onclick = () => { $("retour").click(); annoncer(true); };
 }
 $("menu").onclick = () => panneau("Menu", menu);
+let touches5 = 0;
+$("titre").onclick = () => {
+  if (dernier !== "menu" || ++touches5 < 5) return;
+  touches5 = 0;
+  if (sessionStorage.getItem(ESSAI)) sessionStorage.removeItem(ESSAI); else sessionStorage.setItem(ESSAI, "2027-02-14");
+  $("titre").textContent = sessionStorage.getItem(ESSAI) ? "Essai : 14 février 2027" : "Menu";
+};
 
 // Les vraies notifications : le téléphone s'inscrit auprès d'Apple ou de Google, et range son adresse d'envoi dans la base en ligne.
 // Chaque lundi, le programme du dépôt (.github/envoyer.js) lit ces adresses et y envoie le mot de la semaine.
