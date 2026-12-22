@@ -4,6 +4,8 @@ import { GLTFLoader } from "./lib/loaders/GLTFLoader.js";
 import { scene, camera, renderer, grottes, obstacles, allumer, animer, cible, LIMITE } from "./decor.js";
 import { salle, SALLE, TABLEAU, toileVide, cinématique, animerCiné } from "./salle.js";
 import { décorerSalle, animerNoël } from "./noel.js";
+import * as musée from "./musee.js";
+import * as rencontre from "./rencontre.js";
 import * as grinch from "./grinch.js";
 import * as lutin from "./lutin.js";
 import * as forge from "./forge.js";
@@ -398,7 +400,7 @@ async function lancerCourse(direct = false, n = 1) {
   toileVide(course.toileVide()); course.sortirDuTableau(salle, TABLEAU, elle, Von.sound, dedans);
 }
 function sortirSalle() {
-  lieu = "dehors";
+  lieu = "dehors"; document.body.classList.remove("au-musee"); lui.visible = true;
   scene.add(elle, lui);
   for (const r of rayons) scene.add(r.g, r.bouche, r.impact);
   elle.position.copy(dehors.elle); lui.position.copy(dehors.lui);
@@ -409,6 +411,28 @@ async function entrerLutin() {
   try { await Promise.all([lutin.préparer(), new Promise((r) => setTimeout(r, 560))]); entrerSalle(4); }
   catch { dire(T.salle4.panne); }
   ouvert = false; images = 0; depuis = performance.now(); $("voile").classList.remove("plein");
+}
+// Le musée de nous deux : le hall aux quatre tableaux, puis leurs souvenirs, derrière les quatre toiles. Tout se charge à la première visite.
+let pièce = musée, toilePrise = 1;      // les quatre toiles ouvrent sur le même trajet, même si aucun cadeau n'est gagné ; elle ressort par celle qu'elle a prise
+async function entrerMusée(p = musée, toileQuittée = 0) {
+  ouvert = true; $("voile").classList.add("plein"); $("agir").hidden = true;
+  try {
+    await Promise.all([p.préparer(renderer), new Promise((r) => setTimeout(r, 560))]);
+    if (lieu !== "musee") { if (lieu === "dehors") course.renvoyer(); elle.position.y = 0; dehors.elle.copy(elle.position); dehors.lui.copy(lui.position); }
+    else if (p !== pièce) { musée.alléger(pièce.monde); pièce.monde.background = null; }
+    lieu = "musee"; pièce = p; document.body.classList.add("au-musee"); elle.position.y = 0; enAir = false; tire = false; lui.visible = elle.visible = true; p.monde.add(elle, lui);
+    for (const c of cibles) c.barre.hidden = true;
+    elle.position.set(p.ENTRÉE[0], 0, p.ENTRÉE[1]); elle.rotation.y = Math.PI; lui.position.set(p.LUI[0], 0, p.LUI[1]); lui.rotation.y = 0; p.entrer(elle, lui, toileQuittée);
+    lacet = toileQuittée && p === musée ? elle.rotation.y - Math.PI : 0; plongée = 0.05; salué = false;
+  } catch (e) { console.warn(e); dire(T.musée.panne); }
+  ouvert = false; images = 0; depuis = performance.now(); $("voile").classList.remove("plein");
+}
+function agirAuMusée(a) {
+  if (a.type === "tableau") { toilePrise = a.n; entrerMusée(rencontre); }
+  else if (a.type === "retour") entrerMusée(musée, toilePrise);
+  else if (a.type === "photo") { pièce.regarder(a.n); dire(T.musée.photos[a.n]); }
+  else if (a.type === "parler") dire(pièce === musée ? T.musée.accueil : T.musée.rencontre[a.n]);
+  else sortirSalle();
 }
 // La troisième grotte se charge à la première visite, derrière un voile blanc.
 async function entrerGrinch() {
@@ -549,7 +573,7 @@ function direLaPhrase() {                       // devant le tableau : les morce
 // La date du jour. ?date=2027-02-14 la remplace, pour essayer les lettres et la boîte sans attendre.
 // Dans l'appli installée, cinq touches sur le titre du menu font croire qu'on est le 14 février 2027, jusqu'à la fermeture de l'appli.
 const ESSAI = "clairiere:essai-date";
-const VERSION = "0.39";
+const VERSION = "0.40";
 const aujourdhui = () => { const d = départ.get("date") || sessionStorage.getItem(ESSAI); return d ? new Date(d + "T12:00") : new Date(); };
 // Le 1er janvier 2027 est un vendredi : la semaine 0 va du 1er au 3, puis chaque lundi en ouvre une nouvelle (52 = du 27 au 31 décembre).
 const semaineDe = (d) => Math.floor((Math.round((new Date(2027, d.getMonth(), d.getDate()) - new Date(2027, 0, 1)) / 864e5) + 4) / 7);
@@ -661,6 +685,7 @@ function entrer(g) {
     vues.add(g.i); localStorage.setItem("clairiere:vues", JSON.stringify([...vues])); allumer(vues);
     return entrerSalle(g.def.type === "salle2" ? 2 : 1);
   }
+  if (g.def.type === "musee") { vues.add(g.i); localStorage.setItem("clairiere:vues", JSON.stringify([...vues])); allumer(vues); return entrerMusée(); }
   if (g.def.type === "video") {                  // les deux lumières, puis le film
     vues.add(g.i); localStorage.setItem("clairiere:vues", JSON.stringify([...vues])); allumer(vues);
     ouvert = true; $("agir").hidden = true; for (const c of cibles) c.barre.hidden = true;
@@ -898,8 +923,9 @@ renderer.setAnimationLoop(() => {
       if (numéro > 1) cadeaux.repousser(p);
       p.z = Math.max(SALLE.zFond, Math.min(SALLE.zPorte, p.z));
     } else if (lieu === "forge") forge.limiter(p);
+    else if (lieu === "musee") pièce.limiter(p);
     else if (p.length() > LIMITE) p.setLength(LIMITE);
-    for (const o of lieu === "forge" ? [] : lieu === "salle" ? [{ x: lui.position.x, z: lui.position.z, r: 0.75 }, ...(numéro === 3 ? [grinch.SOCLE] : numéro === 4 ? lutin.OBSTACLES : [])] : obstacles) {          // on ne traverse ni la glace ni les cibles
+    for (const o of lieu === "forge" ? [] : lieu === "musee" ? [...pièce.OBSTACLES, { x: lui.position.x, z: lui.position.z, r: pièce.RLUI }] : lieu === "salle" ? [{ x: lui.position.x, z: lui.position.z, r: 0.75 }, ...(numéro === 3 ? [grinch.SOCLE] : numéro === 4 ? lutin.OBSTACLES : [])] : obstacles) {          // on ne traverse ni la glace ni les cibles
       const dx = p.x - o.x || 0.05, dz = p.z - o.z, d = Math.hypot(dx, dz);      // pile en face, on glisse quand même sur le côté
       if (d < o.r) { p.x = o.x + dx / d * o.r; p.z = o.z + dz / d * o.r; }
     }
@@ -945,17 +971,19 @@ renderer.setAnimationLoop(() => {
   const versElle = Math.atan2(elle.position.x - lui.position.x, elle.position.z - lui.position.z);
   lui.rotation.y += Math.atan2(Math.sin(versElle - lui.rotation.y), Math.cos(versElle - lui.rotation.y)) * Math.min(1, dt * 4);
 
-  const recul = 7.9 * Math.cos(plongée);
-  camera.position.set(elle.position.x - devant.x * recul, Math.max(0.5, 1.9 + 7.9 * Math.sin(plongée)), elle.position.z - devant.z * recul);
+  const loin = lieu === "musee" ? 5.4 : 7.9, recul = loin * Math.cos(plongée);
+  camera.position.set(elle.position.x - devant.x * recul, Math.max(0.5, 1.9 + loin * Math.sin(plongée)), elle.position.z - devant.z * recul);
+  const vise = lieu === "musee" ? pièce.cadrer(camera, elle.position, lui, !!répliques, dt) : null;
   if (lieu === "salle") {                        // la caméra reste à l'intérieur des murs
     const bord = numéro > 1 ? 3 : 8.6;           // dans la salle de Noël, elle ne traverse pas les sapins
     camera.position.x = Math.max(-bord, Math.min(bord, camera.position.x));
     camera.position.z = Math.max(-14.5, Math.min(14.5, camera.position.z));
     camera.position.y = Math.min(8.5, camera.position.y);
   }
-  camera.lookAt(elle.position.x, 2.2, elle.position.z);
+  if (vise) camera.lookAt(vise); else camera.lookAt(elle.position.x, 2.2, elle.position.z);
   let câlin = false;
   if (lieu === "forge") { forge.avancer(dt, horloge.elapsedTime); if (lieu !== "forge" || ouvert) return; forge.cadrer(camera, elle, devant, plongée); }
+  else if (lieu === "musee") pièce.animer(horloge.elapsedTime, dt, elle, lui, Von.sound);
   else if (lieu === "dehors") {
     animer(horloge.elapsedTime, dt, elle.position);
     if (étape() === 2) câlin = course.accompagner(dt, elle, scene, [...obstacles, { x: lui.position.x, z: lui.position.z, r: 0.8 }], LIMITE, camera, Von.sound, !bouge && !répliques);     // le renne attrapé deux fois ne la quitte plus
@@ -998,6 +1026,7 @@ renderer.setAnimationLoop(() => {
   const proche = lieu === "dehors" && grottes.find((g) => g.pos.distanceTo(elle.position) < 7.2);
   if (proche) { cible_ = () => entrer(proche); libellé = "Entrer : " + proche.def.nom; }
   else if (lieu === "salle" && numéro > 1 && cadeaux.prochain(elle.position)) { const n = cadeaux.prochain(elle.position); cible_ = () => choisirCadeau(n); libellé = "Choisir le cadeau n° " + n; }
+  else if (lieu === "musee") { const a = pièce.action(elle.position, lui); if (a) { cible_ = () => agirAuMusée(a); libellé = a.libellé; } }
   else if (écartLui < 3) { cible_ = () => (lieu === "salle" ? parlerSalle() : dire(T.parler)); libellé = "Lui parler"; }
   else if (lieu === "salle" && elle.position.z < SALLE.zTableau) {
     const prête = mots.size >= T.salle.devinettes.length;
@@ -1008,13 +1037,14 @@ renderer.setAnimationLoop(() => {
   $("agir").hidden = !cible_ || !!répliques || (lieu === "salle" && cadeaux.occupé());
   if (cible_) $("agir").textContent = libellé;
 
-  renderer.render(lieu === "forge" ? forge.monde : lieu === "salle" ? salle : scene, camera);
+  renderer.render(lieu === "forge" ? forge.monde : lieu === "musee" ? pièce.monde : lieu === "salle" ? salle : scene, camera);
 });
 
 if (étape() === 2) setTimeout(() => course.apprivoiser(renderer).catch(() => {}), 2500);      // la clairière d'abord, puis il arrive
 if (départ.get("forge")) { const p = +départ.get("forge"); entrerGrinch().then(() => lancerForge(true)).then(() => { if (p > 1) { forge.quitter(); duel(p); } }); }      // ?forge=1, 2 ou 3 : droit au duel, à cette phase
 else if (départ.get("salle") === "3") entrerGrinch();
 else if (départ.get("salle") === "4") entrerLutin();
+else if (départ.get("musee")) entrerMusée(départ.get("souvenir") ? rencontre : musée);      // ?musee=1 : droit au musée ; &souvenir=1 : droit derrière une toile
 else if (départ.get("salle") || départ.get("combat")) entrerSalle(+départ.get("salle") === 2 ? 2 : 1);   // ?salle=2 : droit à la salle de Noël
 if (départ.get("combat")) lancerCombat(true);       // ?combat=1 : droit au combat, pour les réglages (le choix du cadeau n'est pas retenu)
 if (départ.get("course")) { entrerSalle(2); lancerCourse(true, +départ.get("course") === 2 ? 2 : 1); }   // ?course=1 ou 2 : droit dans la course

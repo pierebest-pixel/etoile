@@ -199,6 +199,16 @@ window.TEXTES = {
     téléphoneAbsent: "Pour recevoir les mots, ajoute d'abord l'appli à ton écran d'accueil et ouvre-la depuis son icône.",
     téléphoneRaté: "L'inscription n'a pas abouti. Vérifie ta connexion et réessaie.",
   },
+  // Le musée de nous deux : le hall aux quatre tableaux.
+  musée: {
+    accueil: ["Bienvenue dans notre musée.", "Ces tableaux, tu les connais. Mais ici, ce n'est pas eux qu'on vient voir.", "Approche-toi d'une toile. Derrière, il y a nous."],
+    // Derrière les toiles, « La rencontre » : ce qu'il dit dans chaque lieu, puis la phrase sous chaque photo.
+    rencontre: [["Bezons, entre deux cocktails. C'est là que je t'ai rencontrée.", "Prends ton temps. La suite est derrière le grand cadre."], ["Puis un trajet en métro, et notre premier vrai échange."], ["Le lendemain, tu as pris l'ascenseur. J'ai cru m'être fait des idées.", "Vas-y, monte. Les portes s'ouvrent quand tu t'approches."], ["Et puis, on a fini par rentrer ensemble. Ton Instagram… « pour un dessin ».", "Le grand cadre te ramène au musée, quand tu veux."]],
+    // Le nom de chaque image, gravé sous son cadre : bar, métro, ascenseur (deux), rue.
+    photos: [["Notre meilleur photomaton"], ["Koswki"], ["Tomodachi voyage 1"], ["Tomodachi voyage 2"], ["Bloody Halloween"]],
+    panne: ["Le musée n'est pas encore arrivé jusqu'ici.", "Il lui faut du réseau : réessaie dans un instant."],
+  },
+
   // « Deux lumières » : les phrases de l'intro [début, fin (en secondes), phrase], puis les boutons du film.
   lumières: {
     mots: [[3.4, 6.2, "Deux lumières se cherchaient."], [7.6, 10.4, "Elles se sont croisées, sans se voir."], [12.3, 15.4, "Puis l'une a brillé pour l'autre."]],
