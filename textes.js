@@ -227,16 +227,7 @@ window.TEXTES = {
   // Les lettres. « ouvre » : la date à partir de laquelle elle peut la lire (année-mois-jour). Sans date : quand elle veut.
   // « texte » : un paragraphe par ligne. « signe » : la signature, en bas à droite. « video » : un film à regarder, au-dessus de la lettre.
   enveloppes: [
-    { titre: "Pour ton anniversaire", ouvre: "2027-04-19", signe: "Moi", texte: [
-      "Mon cœur,",
-      "Joyeux anniversaire.",
-      "Aujourd'hui, c'est le jour où tu es arrivée, et je trouve qu'on ne remercie pas assez ce jour-là. Alors merci à lui.",
-      "Un an de plus. Je t'ai regardée cette année : tu as avancé, tu as douté, tu as recommencé, et tu t'en es sortie à chaque fois. Tu ne t'en rends pas toujours compte. Moi si, et je suis fier de toi.",
-      "Je te souhaite une année où tu oses demander ce que tu veux, où tu te reposes sans culpabiliser, et où tu te vois enfin un peu comme je te vois.",
-      "Et je me souhaite, à moi, d'être encore là pour le prochain, et pour tous ceux d'après.",
-      "Souffle bien tes bougies. Ton vœu, je ne veux pas le connaître : je veux juste t'aider à ce qu'il arrive.",
-      "Joyeux anniversaire, mon amour.",
-    ] },
+    { titre: "Pour ton anniversaire", ouvre: "2027-04-19", video: "anniversaire.mp4", texte: [] },
     { titre: "Pour la Saint-Valentin", ouvre: "2027-02-14", video: "saint-valentin.mp4", texte: [] },
     { titre: "Pour un jour où ça ne va pas", video: "mauvais-jour.mp4", texte: [] },
   ],
