@@ -328,24 +328,37 @@ function entrerSalle(n = 1) {
   lacet = 0; plongée = 0.16;
 }
 // Le défi du renne : il jaillit du tableau, elle le poursuit à l'intérieur.
-async function lancerCourse(direct = false) {
+const étape = () => +(localStorage.getItem("clairiere:renne") || 0);       // 0 : jamais attrapé, 1 : une fois, 2 : les deux
+async function lancerCourse(direct = false, n = 1) {
   ouvert = true; $("manette").hidden = true; $("agir").hidden = true;
-  if (!course.estPrêt()) {
+  if (!course.estPrêt(n)) {
     if (!direct) { dire([T.salle2.attente]); $("suite").hidden = true; }
-    try { await course.préparer(renderer); } catch { répliques = null; $("dialogue").hidden = true; ouvert = false; return dire([T.salle2.panne]); }
+    try { await (n === 2 ? course.préparerCiel(renderer) : course.préparer(renderer)); } catch { répliques = null; $("dialogue").hidden = true; ouvert = false; return dire([T.salle2.panne]); }
     répliques = null; $("dialogue").hidden = true; $("suite").hidden = false;
   }
   ouvert = false; images = 0; depuis = performance.now();
-  const dedans = () => {
+  const courir = (m) => {
     toileVide(null); lieu = "course"; lacet = 0; plongée = 0.24; sauteVoulu = false; dernierRegard = 0; document.body.classList.add("en-course");
     if (enMain) tenir("étui"); if (état !== "rangée") passer("rangée");
-    course.entrer(elle, animElle, corps, Von.sound, () => {
-      document.body.classList.remove("en-course"); lieu = "salle"; salle.add(elle); enAir = false; elle.position.y = 0;
-      elle.position.set(0, 0, -6.6); elle.rotation.y = Math.PI; lacet = 0; plongée = 0.16; $("voile").classList.remove("plein");
-      dire(T.salle2.suite);
-    });
+    course.entrer(m, elle, animElle, corps, Von.sound, () => {
+      if (!départ.get("course")) localStorage.setItem("clairiere:renne", Math.max(étape(), m));
+      if (m === 1) return auCiel();               // il file vers la lune : elle le suit aussitôt
+      revenir(T.salle2.gagné);
+    }, camera);
   };
+  const auCiel = async () => {
+    ouvert = true;                                // l'écran reste blanc le temps que le ciel soit prêt
+    try { await course.préparerCiel(renderer); } catch { ouvert = false; course.quitter(); return revenir(T.salle2.suite); }
+    ouvert = false; images = 0; depuis = performance.now(); courir(2);
+  };
+  const revenir = (texte) => {
+    document.body.classList.remove("en-course"); lieu = "salle"; salle.add(elle); enAir = false; elle.position.y = 0;
+    elle.position.set(0, 0, -6.6); elle.rotation.y = Math.PI; lacet = 0; plongée = 0.16; $("voile").classList.remove("plein");
+    dire(texte);
+  };
+  const dedans = () => { courir(n); if (n === 1) course.préparerCiel(renderer).catch(() => {}); };
   if (direct) return dedans();
+  if (n === 2) { $("voile").classList.add("plein"); return setTimeout(dedans, 600); }
   toileVide(course.toileVide()); course.sortirDuTableau(salle, TABLEAU, elle, Von.sound, dedans);
 }
 function sortirSalle() {
@@ -355,7 +368,13 @@ function sortirSalle() {
   elle.position.copy(dehors.elle); lui.position.copy(dehors.lui);
 }
 function parlerSalle() {
-  if (numéro === 2) return dire(T.salle2.accueil, lancerCourse);
+  if (numéro === 2) {
+    if (étape() === 0) return dire(T.salle2.accueil, lancerCourse);
+    return demander(étape() === 1 ? T.salle2.reprise : T.salle2.encore, étape() === 1 ? ["Dans le ciel", "Tout reprendre"] : ["Le village", "Le ciel", "Plus tard"], (i) => {
+      $("dialogue").hidden = true; question = false; répliques = null;
+      if (étape() === 1) lancerCourse(false, i === 0 ? 2 : 1); else if (i < 2) lancerCourse(false, i + 1);
+    });
+  }
   const D = T.salle.devinettes;
   const poser = () => {
     const k = D.findIndex((_, i) => !mots.has(i));
@@ -420,7 +439,7 @@ function direLaPhrase() {                       // devant le tableau : les morce
 // La date du jour. ?date=2027-02-14 la remplace, pour essayer les lettres et la boîte sans attendre.
 // Dans l'appli installée, cinq touches sur le titre du menu font croire qu'on est le 14 février 2027, jusqu'à la fermeture de l'appli.
 const ESSAI = "clairiere:essai-date";
-const VERSION = "0.29";
+const VERSION = "0.30";
 const aujourdhui = () => { const d = départ.get("date") || sessionStorage.getItem(ESSAI); return d ? new Date(d + "T12:00") : new Date(); };
 // Le 1er janvier 2027 est un vendredi : la semaine 0 va du 1er au 3, puis chaque lundi en ouvre une nouvelle (52 = du 27 au 31 décembre).
 const semaineDe = (d) => Math.floor((Math.round((new Date(2027, d.getMonth(), d.getDate()) - new Date(2027, 0, 1)) / 864e5) + 4) / 7);
@@ -866,7 +885,7 @@ renderer.setAnimationLoop(() => {
 
 if (départ.get("salle") || départ.get("combat")) entrerSalle(+départ.get("salle") === 2 ? 2 : 1);   // ?salle=2 : droit à la salle de Noël
 if (départ.get("combat")) lancerCombat(true);       // ?combat=1 : droit au combat, pour les réglages (le choix du cadeau n'est pas retenu)
-if (départ.get("course")) { entrerSalle(2); lancerCourse(true); }   // ?course=1 : droit dans la course
+if (départ.get("course")) { entrerSalle(2); lancerCourse(true, +départ.get("course") === 2 ? 2 : 1); }   // ?course=1 ou 2 : droit dans la course
 if (false) entrerSalle();            // ?salle=1 : arriver directement dans la salle blanche, pour les essais
 if (!localStorage.getItem("clairiere:intro")) {
   localStorage.setItem("clairiere:intro", "1");

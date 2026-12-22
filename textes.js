@@ -65,7 +65,10 @@ window.TEXTES = {
     ],
     attente: "Attends… il a bougé, non ?",
     panne: "Le renne fait sa timide. Vérifie ta connexion et reparle-moi.",
-    suite: ["Tu l'avais ! Il t'a glissé entre les doigts.", "Une fois sur deux. Il s'est sauvé dans le ciel : la deuxième course arrive bientôt."],
+    suite: ["Tu l'avais ! Il t'a glissé entre les doigts.", "Il s'est sauvé dans le ciel. Reparle-moi quand tu as du réseau, et va le chercher."],
+    reprise: "Il s'est sauvé dans le ciel. Tu vas le chercher ?",
+    encore: "Tu l'as attrapé deux fois. Tu veux lui courir après encore un peu ?",
+    gagné: ["Deux fois ! Jusque sur la lune, en plus.", "Un défi est un défi : trois cadeaux t'attendent. Laisse-moi juste le temps de les installer."],
     tableau: ["Il te regarde avec son air innocent.", "Tu jurerais qu'il vient de cligner de l'œil."],
   },
 

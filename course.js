@@ -1,14 +1,17 @@
-// Le défi du renne, première course : le village du tableau. Elle saute de toit en cadeau, il garde toujours une longueur d'avance.
+// Le défi du renne. Première course : le village du tableau ; deuxième : le ciel, jusqu'à la lune (décor dans ciel.js). Elle saute de toit en cadeau, il garde toujours une longueur d'avance.
 import * as THREE from "three";
 import { GLTFLoader } from "./lib/loaders/GLTFLoader.js";
 import { pelage, brins, éclat, finesse } from "./pelage.js";
 import { sauteuse, GRAVITÉ, ÉLAN } from "./saut.js";
 import { audio } from "./salle.js";
+import { PARCOURS_CIEL, TAILLE_CIEL, voûteCéleste, merDeNuages, grosseLune, auréole, bancs, solLunaire } from "./ciel.js";
 
 const $ = (id) => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z), D = "course/";
-export const monde = new THREE.Scene();
+const VILLAGE = new THREE.Scene(), CIEL = new THREE.Scene();
+export let monde = VILLAGE;                       // le monde où elle court en ce moment
 const NUIT = new THREE.Color(0x24386f);
-monde.background = NUIT; monde.fog = new THREE.Fog(NUIT, 38, 150);
+VILLAGE.background = NUIT; VILLAGE.fog = new THREE.Fog(NUIT, 38, 150);
+CIEL.background = new THREE.Color(0x3a2c66); CIEL.fog = new THREE.Fog(0x6a4f8c, 46, 260);
 
 // Le parcours : [pièce, x, hauteur, z, échelle, quart de tour, amplitude s'il bouge]. Le dessus de chaque pièce est à la hauteur donnée.
 const PARCOURS = [
@@ -18,18 +21,19 @@ const PARCOURS = [
   ["chalet", 0, 4.4, -95.4, 1.15, 0], ["place", 0, 4.4, -112.6, 1, 0],
 ];
 const TAILLE = { chalet: [3.35, 3.15, -5.55], cadeau: [1.72, 1.72, -2.6], souche: [1.7, 1.7, -3.3], pont: [1.12, 3.45, -0.6], traineau: [1.95, 1.4, -2], place: [10.2, 10.2, -1.3] };
-const plateformes = PARCOURS.map(([pièce, x, y, z, k, quart, bouge], i) => {
-  let [a, b, bas] = TAILLE[pièce.split("_")[0]];
-  if (quart % 2) [a, b] = [b, a];
-  return { i, pièce, base: V(x, y, z), p: V(x, y, z), avant: V(x, y, z), k, quart, bouge: bouge || 0, a: a * k, b: b * k, bas: y + bas * k, rond: pièce === "souche" || pièce === "place", g: new THREE.Group() };
-});
-const FIN = plateformes.length - 1, place = plateformes[FIN];
+const pose = (i, pièce, x, y, z, k, [a, b, bas], quart, bouge, monte, ressort, rond) => ({ i, pièce, base: V(x, y, z), p: V(x, y, z), avant: V(x, y, z), k, quart, bouge: bouge || 0, monte: monte || 0, ressort: !!ressort, tasse: 0, a: a * k, b: b * k, bas: y + bas * k, rond, g: new THREE.Group() });
+const TOITS = PARCOURS.map(([pièce, x, y, z, k, quart, bouge], i) => { const [a, b, bas] = TAILLE[pièce.split("_")[0]]; return pose(i, pièce, x, y, z, k, quart % 2 ? [b, a, bas] : [a, b, bas], quart, bouge, 0, 0, pièce === "souche" || pièce === "place"); });
+const NUÉES = PARCOURS_CIEL.map(([pièce, x, y, z, k, é], i) => Object.assign(pose(i, pièce, x, y, z, k, TAILLE_CIEL[pièce], 0, é.b, é.m, é.r, !!TAILLE_CIEL[pièce][3]), { tourne: é.t || 0, fragile: !!é.f, usure: 0, aiguilles: (é.a || []).map((v, n, l) => ({ v, a: 2 + n / l.length * Math.PI * 2, o: null })) }));
+const TENUE = 1.9, ABSENCE = 2.4;                 // un flocon tient 1,9 s sous ses pieds, puis se reforme
+let niveau = 1, plateformes = TOITS, FIN = TOITS.length - 1, place = TOITS[FIN];
+function choisir(n) { niveau = n; plateformes = n === 2 ? NUÉES : TOITS; FIN = plateformes.length - 1; place = plateformes[FIN]; monde = n === 2 ? CIEL : VILLAGE; }
+const fond = (x, z) => (niveau === 2 ? -999 : sol(x, z));
 const alea = (() => { let s = 11; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
 const bruit = (x, z) => Math.sin(x * 0.31 + 1.3 * Math.sin(z * 0.17)) * Math.cos(z * 0.23 + Math.sin(x * 0.13)) + 0.45 * Math.sin(x * 0.83 + z * 0.61) * Math.cos(z * 0.77 - x * 0.29);
 const lisse = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 function sol(x, z) {                              // la vallée de neige : chaque pièce est posée sur sa butte, les côtés remontent en collines
   let h = -8.2 + 4.4 * lisse(-z / 100) + bruit(x, z) * 0.55 + 9 * lisse((Math.abs(x) - 13) / 34) + 5 * lisse((-z - 122) / 40) + 3 * lisse((z - 12) / 30);
-  for (const p of plateformes) {
+  for (const p of TOITS) {
     if (p.bouge) continue;
     if (p.pièce === "pont") { for (const s of [-1, 1]) { const d = Math.hypot(x - p.base.x, z - p.base.z - s * p.b); h = h + (p.bas - 0.05 - h) * (1 - lisse((d - 1.4) / 2.2)); } continue; }
     const d = p.rond ? Math.hypot(x - p.base.x, z - p.base.z) - p.a : Math.hypot(Math.max(0, Math.abs(x - p.base.x) - p.a), Math.max(0, Math.abs(z - p.base.z) - p.b));
@@ -41,22 +45,22 @@ function sol(x, z) {                              // la vallée de neige : chaqu
 
 // ---------- les textures et les pièces ----------
 const chargeur = new THREE.TextureLoader();
-const texture = async (f) => { const t = await chargeur.loadAsync(D + f); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
-const tampon = async (f) => (await fetch(D + f)).arrayBuffer();
+const texture = async (f, d = D) => { const t = await chargeur.loadAsync(d + f); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+const tampon = async (f, d = D) => { const r = await fetch(d + f); if (!r.ok) throw new Error(f); return r.arrayBuffer(); };
 const BRUIT = `float hz(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
   float nz(vec2 p){ p += 400.; vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hz(i),hz(i+vec2(1,0)),f.x),mix(hz(i+vec2(0,1)),hz(i+vec2(1,1)),f.x),f.y); }
   float rides(vec2 w){ return nz(w*vec2(.9,2.6))*.55 + nz(w*vec2(2.9,6.5))*.3 + nz(w*7.)*.15; }
   float givre(vec3 m){ vec2 w = m.xz + vec2(nz(m.xz*.5), nz(m.xz*.5+9.))*2.; float d = length(m-cameraPosition); return .97 + (rides(w)-rides(w+vec2(.05,.13)))*1.7*(1.-smoothstep(20.,60.,d)) + (nz(m.xz*.35)-.5)*.16 + (nz(m.xz*17.)-.5)*.09*(1.-smoothstep(8.,24.,d)); }
   vec3 paillettes(vec3 m){ vec2 g=floor(m.xz*30.); return step(.9955,hz(g+400.))*vec3(.4,.45,.5)*(1.-smoothstep(10.,26.,length(m-cameraPosition))); }
 `;
-async function pièce(nom) {                       // formes compactes (positions sur 16 bits), lumière de nuit déjà peinte dans l'image
-  const [t, map] = await Promise.all([tampon((nom.startsWith("cadeau") ? "cadeau_rouge" : nom) + ".bin"), texture(nom + ".webp")]);
+async function pièce(nom, d = D) {                       // formes compactes (positions sur 16 bits), lumière de nuit déjà peinte dans l'image
+  const [t, map] = await Promise.all([tampon((nom.startsWith("cadeau") ? "cadeau_rouge" : nom) + ".bin", d), texture(nom + ".webp", d)]);
   const [n, m] = new Uint32Array(t, 0, 2), [x, y, z, e] = new Float32Array(t, 8, 4), g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(new Uint16Array(t, 24, n * 4), 4, true));
   g.setAttribute("uv", new THREE.BufferAttribute(new Uint16Array(t, 24 + n * 8, n * 2), 2, true));
   g.setIndex(new THREE.BufferAttribute(new (n < 65536 ? Uint16Array : Uint32Array)(t, 24 + n * 12, m), 1));
   const mat = new THREE.MeshBasicMaterial({ map, toneMapped: false });
-  mat.onBeforeCompile = (s) => {                  // la neige des toits : vaguelettes, grain et paillettes, là où l'image est blanche
+  if (d === D) mat.onBeforeCompile = (s) => {     // la neige des toits : vaguelettes, grain et paillettes, là où l'image est blanche
     s.vertexShader = "varying vec3 vM;\n" + s.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n vM = (modelMatrix * vec4(transformed, 1.)).xyz;");
     s.fragmentShader = "varying vec3 vM;\n" + BRUIT + s.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
       float blanc = smoothstep(.34, .62, min(diffuseColor.r, diffuseColor.g)) * smoothstep(-.02, .1, diffuseColor.b - diffuseColor.r);
@@ -164,51 +168,112 @@ async function chargerRenne(renderer) {
 
 // ---------- le chargement : il commence dès qu'elle entre dans la salle de Noël ----------
 let promesse = null, prêt = false, lumières = null, ombreElle, ombreRenne, neige, voûte, poudre, vide = null, moule = {};
-export const estPrêt = () => prêt;
+export const estPrêt = (n = 1) => (n === 2 ? !!ciel2 : prêt);
 export const toileVide = () => vide;
 export function préparer(renderer) { return (promesse ||= charger(renderer).then(() => { prêt = true; }).catch((e) => { promesse = null; throw e; })); }
 async function charger(renderer) {
   const noms = ["chalet", "cadeau_rouge", "cadeau_vert", "cadeau_bleu", "souche", "pont", "traineau", "canne", "lanterne", "bonhomme", "place"];
-  const [pièces, a0, a1, af] = await Promise.all([Promise.all(noms.map(pièce)), ...["arbre_0.webp", "arbre_1.webp", "arbre_fete.webp"].map(async (f) => { const t = await chargeur.loadAsync(D + f); t.colorSpace = THREE.SRGBColorSpace; return t; }), chargerRenne(renderer), chargeur.loadAsync(D + "tableau_vide.jpg").then((t) => { t.colorSpace = THREE.SRGBColorSpace; vide = t; })]);
+  const [pièces, a0, a1, af] = await Promise.all([Promise.all(noms.map((n) => pièce(n))), ...["arbre_0.webp", "arbre_1.webp", "arbre_fete.webp"].map(async (f) => { const t = await chargeur.loadAsync(D + f); t.colorSpace = THREE.SRGBColorSpace; return t; }), chargerRenne(renderer), chargeur.loadAsync(D + "tableau_vide.jpg").then((t) => { t.colorSpace = THREE.SRGBColorSpace; vide = t; })]);
   noms.forEach((n, i) => { moule[n] = pièces[i]; });
-  monde.add(voûte = ciel(), vallée());
-  const pose = (nom, x, y, z, k, tour = 0) => { const o = moule[nom](); o.position.set(x, y, z); o.scale.setScalar(k); o.rotation.y = tour; monde.add(o); return o; };
-  for (const p of plateformes) { const o = moule[p.pièce](); o.scale.setScalar(p.k); o.rotation.y = p.quart * Math.PI / 2; p.g.add(o); p.g.position.copy(p.p); monde.add(p.g); }
+  VILLAGE.add(voûte = ciel(), vallée());
+  const planter = (nom, x, y, z, k, tour = 0) => { const o = moule[nom](); o.position.set(x, y, z); o.scale.setScalar(k); o.rotation.y = tour; VILLAGE.add(o); return o; };
+  for (const p of TOITS) { const o = moule[p.pièce](); o.scale.setScalar(p.k); o.rotation.y = p.quart * Math.PI / 2; p.g.add(o); p.g.position.copy(p.p); VILLAGE.add(p.g); }
   // de quoi habiller le chemin : bonshommes de neige, cannes, lampadaires et cadeaux au pied des maisons
   for (const [nom, x, z, k, tour] of [["canne", -4.6, 1.5, 1.9, 0.4], ["canne", 5.4, -14, 2.1, -0.5], ["canne", -5.6, -24, 2.2, 0.6], ["canne", 6, -46, 2.2, -0.3], ["canne", -6, -72, 2.2, 0.4], ["canne", 5.8, -89, 2, -0.4],
     ["lanterne", 5.2, -4.6, 2.1, -0.4], ["lanterne", -5.6, -10, 2.2, 0.5], ["lanterne", 4.6, -36.5, 2, -0.5], ["lanterne", -4.8, -46, 2.1, 0.5], ["lanterne", 6, -60, 2.1, -0.3], ["lanterne", -5.4, -84, 2.1, 0.3],
     ["bonhomme", 5.6, -20, 1.9, -0.9], ["bonhomme", -6.6, -37, 2.2, 0.9], ["bonhomme", 6.4, -71, 2.1, -0.8], ["cadeau_bleu", -5.8, -17, 0.7, 0.5], ["cadeau_vert", 6.6, -28, 0.8, 0.3], ["cadeau_rouge", -6.2, -53, 0.8, -0.4], ["cadeau_vert", 6.6, -80, 0.75, 0.8]])
-    pose(nom, x, sol(x, z) + (nom.startsWith("cadeau") ? 2.55 * k : 0), z, k, tour);
-  pose("chalet", -15, sol(-15, -20) + 6, -20, 1.15, 0.9); pose("chalet", 15.5, sol(15.5, -43) + 6, -43, 1.15, -0.8); pose("chalet", -15.5, sol(-15.5, -78) + 6, -78, 1.15, 0.8);
+    planter(nom, x, sol(x, z) + (nom.startsWith("cadeau") ? 2.55 * k : 0), z, k, tour);
+  planter("chalet", -15, sol(-15, -20) + 6, -20, 1.15, 0.9); planter("chalet", 15.5, sol(15.5, -43) + 6, -43, 1.15, -0.8); planter("chalet", -15.5, sol(-15.5, -78) + 6, -78, 1.15, 0.8);
   // la photo d'un chalet, prise maintenant, fait les maisons du lointain
   const cible = new THREE.WebGLRenderTarget(512, 512, { samples: 4, colorSpace: THREE.SRGBColorSpace }), studio = new THREE.Scene(), oeil = new THREE.OrthographicCamera(-4.6, 4.6, 2.6, -6.6, 0.1, 60);
   const modèle = moule.chalet(); studio.add(modèle); oeil.position.set(14, 6, 26); oeil.lookAt(0, 0, 0); oeil.updateMatrixWorld();
   const avant = renderer.getRenderTarget(), fond = renderer.getClearAlpha(); renderer.setClearAlpha(0); renderer.setRenderTarget(cible); renderer.clear(); renderer.render(studio, oeil); renderer.setRenderTarget(avant); renderer.setClearAlpha(fond);
-  const loin = [], sap = [[], []], libre = (x, z, r) => plateformes.every((p) => Math.abs(x - p.base.x) > p.a + r || Math.abs(z - p.base.z) > p.b + r);
+  const loin = [], sap = [[], []], libre = (x, z, r) => TOITS.every((p) => Math.abs(x - p.base.x) > p.a + r || Math.abs(z - p.base.z) > p.b + r);
   for (let k = 0; k < 26; k++) { const s = k % 2 ? 1 : -1, x = s * (22 + alea() * 26), z = 4 - k * 5.6 - alea() * 3, e = 0.9 + alea() * 0.3; loin.push({ x, z, y: sol(x, z) - 1.1, s: V(e * s, e, e) }); }
   for (let k = 0; k < 330; k++) {
     const x = (alea() * 2 - 1) * 56, z = 26 - alea() * 190, e = 0.85 + alea() * 1.1;
     if (Math.abs(x) < 7.5 || !libre(x, z, 3.2) || loin.some((m) => Math.hypot(m.x - x, m.z - z) < 5.5) || [[-15, -20], [15.5, -43], [-15.5, -78]].some(([a, b]) => Math.hypot(a - x, b - z) < 6.5)) continue;
     sap[k % 2].push({ x, z, y: sol(x, z) - 0.15 * e, s: V(e * (alea() < 0.5 ? -1 : 1), e, e) });
   }
-  monde.add(rangée(cible.texture, loin, 10.6, 10.6), rangée(a0, sap[0], 3.25, 5.2), rangée(a1, sap[1], 3.25, 5.2), rangée(af, [{ x: 0, z: place.base.z, y: place.base.y - 0.15, s: V(1.75, 1.75, 1.75) }], 3.25, 5.2));
+  VILLAGE.add(rangée(cible.texture, loin, 10.6, 10.6), rangée(a0, sap[0], 3.25, 5.2), rangée(a1, sap[1], 3.25, 5.2), rangée(af, [{ x: 0, z: TOITS.at(-1).base.z, y: TOITS.at(-1).base.y - 0.15, s: V(1.75, 1.75, 1.75) }], 3.25, 5.2));
   for (const { o } of panneaux) o.material.side = THREE.DoubleSide;
   // la lumière qui éclaire elle et le renne (le décor a déjà la sienne)
   lumières = new THREE.Group(); const lune = new THREE.DirectionalLight(0xcfdcff, 1.9), chaude = new THREE.DirectionalLight(0xffb878, 1.25);
-  lune.position.set(3, 7, -5); chaude.position.set(-4, 3, 6); lumières.add(new THREE.HemisphereLight(0xb9ccff, 0x8a7f9a, 1.9), lune, chaude, lune.target, chaude.target); monde.add(lumières);
-  const ombre = () => { const o = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: halo(10, 18, 55, 0.12), transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); o.rotation.x = -Math.PI / 2; o.renderOrder = 2; monde.add(o); return o; };
+  lune.position.set(3, 7, -5); chaude.position.set(-4, 3, 6); lumières.add(new THREE.HemisphereLight(0xb9ccff, 0x8a7f9a, 1.9), lune, chaude, lune.target, chaude.target); VILLAGE.add(lumières);
+  const ombre = () => { const o = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: halo(10, 18, 55, 0.12), transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); o.rotation.x = -Math.PI / 2; o.renderOrder = 2; VILLAGE.add(o); return o; };
   ombreElle = ombre(); ombreRenne = ombre();
   const n = 900, pn = new Float32Array(n * 3); for (let k = 0; k < n * 3; k++) pn[k] = alea();
   const gn = new THREE.BufferGeometry(); gn.setAttribute("position", new THREE.BufferAttribute(pn, 3));
   neige = new THREE.Points(gn, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, o: { value: V(0, 0, 0) }, m: { value: halo(235, 242, 255, 0.2) } },
     vertexShader: "uniform float t; uniform vec3 o; varying float a; void main(){ vec3 b=vec3(34.,20.,34.); vec3 p=position*b; p.y-=t*(1.1+position.x*.9); p.x+=sin(t*.7+position.z*40.)*.7; p=mod(p-o,b)-b*.5+o; vec4 v=modelViewMatrix*vec4(p,1.); a=smoothstep(18.,9.,-v.z)*smoothstep(.6,2.,-v.z); gl_Position=projectionMatrix*v; gl_PointSize=(46.+position.y*50.)/-v.z; }",
-    fragmentShader: "uniform sampler2D m; varying float a; void main(){ gl_FragColor=vec4(.93,.96,1.,texture2D(m,gl_PointCoord).a*a*.85); }" })); neige.frustumCulled = false; monde.add(neige);
+    fragmentShader: "uniform sampler2D m; varying float a; void main(){ gl_FragColor=vec4(.93,.96,1.,texture2D(m,gl_PointCoord).a*a*.85); }" })); neige.frustumCulled = false; VILLAGE.add(neige);
   const np = 150, gp = new THREE.BufferGeometry(); gp.setAttribute("position", new THREE.BufferAttribute(new Float32Array(np * 3).fill(-999), 3)); gp.setAttribute("color", new THREE.BufferAttribute(new Float32Array(np * 3), 3));
-  const pts = new THREE.Points(gp, new THREE.PointsMaterial({ size: 0.24, map: halo(255, 255, 255, 0.2), vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, fog: false })); pts.frustumCulled = false; monde.add(pts);
+  const pts = new THREE.Points(gp, new THREE.PointsMaterial({ size: 0.24, map: halo(255, 255, 255, 0.2), vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, fog: false })); pts.frustumCulled = false; VILLAGE.add(pts);
   poudre = { pts, k: 0, v: Array.from({ length: np }, () => V(0, 0, 0)), vie: new Float32Array(np) };
-  for (const s of [monde]) { s.add(renne); try { await renderer.compileAsync(s, new THREE.PerspectiveCamera(55, 0.5, 0.1, 500)); } catch { /* la compilation se fera à la première image */ } }
-  monde.remove(renne);
+  for (const s of [VILLAGE]) { s.add(renne); try { await renderer.compileAsync(s, new THREE.PerspectiveCamera(55, 0.5, 0.1, 500)); } catch { /* la compilation se fera à la première image */ } }
+  VILLAGE.remove(renne);
 }
+// Le ciel se charge pendant qu'elle court dans le village.
+let promesse2 = null, ciel2 = null;
+export function préparerCiel(renderer) { return (promesse2 ||= préparer(renderer).then(() => chargerCiel(renderer)).catch((e) => { promesse2 = null; throw e; })); }
+async function chargerCiel(renderer) {
+  const d = "ciel/", noms = ["nuage_a", "nuage_b", "etoile", "horloge", "croissant", "flocon", "ballon", "lampion", "lune", "aiguille"];
+  const [pièces, images, carte] = await Promise.all([Promise.all(noms.map((n) => pièce(n, d))), Promise.all([1, 2, 3, 4].map(async (n) => { const t = await chargeur.loadAsync(d + `vol_${n}.webp`); t.colorSpace = THREE.SRGBColorSpace; return t; })), texture("grande_lune.webp", d)]);
+  noms.forEach((n, i) => { moule[n] = pièces[i]; });
+  const matière = (n) => moule[n]().children[0].material;
+  matière("nuage_a").color.set(0xd9d4f2); matière("nuage_b").color.set(0xf0d2ea); { const l = NUÉES.at(-1).base; solLunaire(matière("lune"), l.y, l.x, l.z); }
+  const but = NUÉES.at(-1).base, R = 46, L = -but.z, H = but.y, voûte = voûteCéleste(), mer = merDeNuages(), lune = grosseLune(R, carte), lueur = halo(255, 236, 205, 0.02), nuages = bancs(images, alea, L, H);
+  lune.position.copy(but); mer.position.y = -27;
+  const couronne = auréole(lueur, 210); couronne.position.set(but.x, but.y - 28, but.z - 70); couronne.material.opacity = 0.2;
+  CIEL.add(voûte, mer, couronne, lune, nuages);
+  const brumes = [];
+  for (const p of NUÉES) {
+    const o = moule[p.pièce](); o.scale.setScalar(p.k); p.g.add(o); p.o = o; p.g.position.copy(p.p); CIEL.add(p.g);
+    for (const q of p.aiguilles) { q.o = moule.aiguille(); q.o.scale.setScalar(p.k); p.g.add(q.o); }
+    if (p.pièce !== "lune") { const h = auréole(lueur, p.a * 4.6); h.position.set(0, p.pièce === "croissant" ? 0.6 : -0.9, -1.5); h.material.opacity = 0.34; h.material.color.set(p.ressort ? 0xff8fc8 : p.pièce === "flocon" ? 0x7fc4ff : p.pièce === "nuage_a" ? 0xa9a0ff : 0xffc46a); p.g.add(h); p.halo = h; }
+    if (p.pièce.startsWith("nuage")) for (let k = 0; k < 3; k++) { const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: images[(p.i + k) % 4], transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false })); b.scale.set(p.a * 3.4, p.a * 1.7, 1); b.position.set((k - 1) * p.a * 0.75, -1.9 - (k % 2) * 0.7, k === 1 ? p.b * 0.9 : -p.b * 0.4); p.g.add(b); brumes.push(b); }
+  }
+  // au loin et sur les côtés : des montgolfières qui dérivent, de grandes pièces d'orfèvrerie qui flottent, une nuée de lanternes
+  const flottants = [];
+  const suite = ["ballon", "horloge", "ballon", "etoile", "ballon", "flocon", "ballon", "croissant", "etoile", "ballon", "horloge", "flocon"];
+  for (let n = 0; n < Math.round(L / 11); n++) {
+    const nom = suite[n % suite.length], s = n % 2 ? 1 : -1, x = s * (nom === "croissant" ? 19 : 13 + alea() * 14), z = -14 - n * 11 - alea() * 5, y = -z / L * H - 2 + alea() * 11, k = 1.5 + alea() * 0.8, tour = alea() * 6;
+    const o = moule[nom](), g = new THREE.Group(); o.scale.setScalar(k); if (nom !== "ballon" && nom !== "croissant") g.rotation.set(1.15, 0, (x > 0 ? 1 : -1) * 0.35); g.add(o); g.position.set(x, y, z); CIEL.add(g);
+    const h = auréole(lueur, k * 9); h.position.set(x, y, z - 1); h.material.opacity = 0.14; CIEL.add(h); flottants.push({ g, o, h, x, y, z, tour, ballon: nom === "ballon" || nom === "croissant" });
+  }
+  const NL = 110, l0 = moule.lampion().children[0], lampions = new THREE.InstancedMesh(dépliée(l0), l0.material, NL), places = [];
+  for (let k = 0; k < NL; k++) { const s = k % 2 ? 1 : -1, x = s * (5.5 + alea() * alea() * 42), z = 8 - alea() * 145; places.push({ x, z, y: alea() * 34, v: 0.25 + alea() * 0.5, k: 0.7 + alea() * 0.8, t: alea() * 6 }); }
+  lampions.frustumCulled = false; CIEL.add(lampions);
+  const gl = new THREE.BufferGeometry(); gl.setAttribute("position", new THREE.BufferAttribute(new Float32Array(NL * 3), 3));
+  const feux = new THREE.Points(gl, new THREE.PointsMaterial({ size: 3.4, map: halo(255, 150, 60, 0), transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })); feux.frustumCulled = false; CIEL.add(feux);
+  // un sillage de poussière d'étoiles, d'une plateforme à l'autre : il montre le chemin
+  const courbe = new THREE.CatmullRomCurve3(NUÉES.map((p) => p.base.clone().add(V(0, 0.9, 0)))), NP = 2600, pp = new Float32Array(NP * 3), pr = new Float32Array(NP), q = V(0, 0, 0);
+  for (let k = 0; k < NP; k++) { courbe.getPoint(k / NP, q); const e = 0.25 + alea() * 0.9, a = alea() * 6.28; pp.set([q.x + Math.cos(a) * e, q.y + Math.sin(a) * e * 0.6 + Math.sin(k * 0.05) * 0.5, q.z], k * 3); pr[k] = alea(); }
+  const gs = new THREE.BufferGeometry(); gs.setAttribute("position", new THREE.BufferAttribute(pp, 3)); gs.setAttribute("r", new THREE.BufferAttribute(pr, 1));
+  const sillage = new THREE.Points(gs, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, m: { value: lueur } },
+    vertexShader: "attribute float r; uniform float t; varying float a; void main(){ vec3 p=position; p.y+=sin(t*.8+r*40.)*.18; vec4 v=modelViewMatrix*vec4(p,1.); a=(.25+.75*pow(.5+.5*sin(t*(1.5+r*2.)+r*80.),3.))*smoothstep(3.,7.,-v.z)*smoothstep(95.,30.,-v.z); gl_Position=projectionMatrix*v; gl_PointSize=(90.+r*150.)/-v.z; }",
+    fragmentShader: "uniform sampler2D m; varying float a; void main(){ gl_FragColor=vec4(1.,.84,.52,1.)*texture2D(m,gl_PointCoord).a*a*.8; }" })); sillage.frustumCulled = false; CIEL.add(sillage);
+  const lumière = new THREE.Group(), clair = new THREE.DirectionalLight(0xffe2b4, 2.3), turquoise = new THREE.DirectionalLight(0x6fffe0, 0.8), rose = new THREE.DirectionalLight(0xff8fce, 1.0), face = new THREE.DirectionalLight(0xffe9d2, 0.9);
+  clair.position.set(1.5, 6, -7); turquoise.position.set(-7, 1, 1); rose.position.set(7, 1.5, 3); face.position.set(0, 3, 8); lumière.add(new THREE.HemisphereLight(0xc4bcff, 0x7a5f9c, 1.7), clair, turquoise, rose, face); CIEL.add(lumière);
+  ciel2 = { voûte, mer, nuages, flottants, lampions, places, feux, sillage, filante: 2, dir: V(0, 0, 0) };
+  try { await renderer.compileAsync(CIEL, new THREE.PerspectiveCamera(55, 0.5, 0.1, 900)); } catch { /* idem */ }
+}
+function animerCiel(t, dt, camera) {
+  const c = ciel2, but = NUÉES.at(-1).base; c.dir.set(but.x - camera.position.x, but.y - 26 - camera.position.y, but.z - 44 - camera.position.z).normalize();
+  for (const p of NUÉES) if (p.halo) { const d = camera.position.z - p.p.z; p.halo.material.opacity = 0.26 * lisse((d - 13) / 12) * lisse((62 - d) / 28); p.halo.visible = p.halo.material.opacity > 0.01; }     // de près la pièce est nette, au loin les lueurs ne s'additionnent pas
+  for (const o of [c.voûte, c.mer]) { o.material.uniforms.t.value = t; o.material.uniforms.lune.value.copy(c.dir); }
+  c.voûte.position.copy(camera.position); c.mer.position.x = camera.position.x; c.mer.position.z = camera.position.z; c.sillage.material.uniforms.t.value = t;
+  const f = c.voûte.material.uniforms.filante.value; f.w += dt * 0.9; if ((c.filante -= dt) < 0) { c.filante = 2.5 + Math.random() * 5; f.set((Math.random() - 0.5) * 1.6, 0.25 + Math.random() * 0.5, -1, 0); }
+  const av = Math.min(1, Math.max(0, camera.position.z / but.z)); c.voûte.material.uniforms.av.value = av; c.mer.position.y = -27 + av * but.y * 0.6;      // plus elle monte, plus l'aurore s'éveille
+  for (const o of c.nuages.children) {
+    if (!(o.visible = o.position.z > camera.position.z - 190 && o.position.z < camera.position.z + 4)) continue; o.position.x = o.userData.x + Math.sin(t * 0.05 * o.userData.v * 10 + o.position.z) * 3; o.rotation.y = Math.atan2(camera.position.x - o.position.x, camera.position.z - o.position.z); }
+  for (const o of c.flottants) {
+    if (!(o.g.visible = o.h.visible = o.z > camera.position.z - 105 && o.z < camera.position.z + 6)) continue; const y = o.y + Math.sin(t * 0.45 + o.z) * 0.7; o.g.position.set(o.x + Math.sin(t * 0.16 + o.x) * 1.2, y, o.z); o.h.position.set(o.g.position.x, y, o.z - 1); o.o.rotation.y = o.tour + t * (o.ballon ? 0.05 : 0.12); }
+  const zc = camera.position.z + 8, P = c.feux.geometry.attributes.position; c.places.forEach((l, k) => { const z = zc - ((((zc - l.z) % 153) + 153) % 153), y = camera.position.y - 16 + ((l.y + t * l.v) % 36), x = l.x + Math.sin(t * 0.4 + l.t) * 0.6; c.lampions.setMatrixAt(k, T1.compose(T3.set(x, y, z), T2.setFromAxisAngle(HAUT, t * 0.2 + l.t), unité.setScalar(l.k))); P.setXYZ(k, x, y, z); });
+  c.lampions.instanceMatrix.needsUpdate = true; P.needsUpdate = true;
+}
+const unité = V(1, 1, 1);
+function dépliée(o) { const g = o.geometry.clone(), p = g.attributes.position, q = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) q.set([p.getX(i) * o.scale.x + o.position.x, p.getY(i) * o.scale.x + o.position.y, p.getZ(i) * o.scale.x + o.position.z], i * 3); g.setAttribute("position", new THREE.BufferAttribute(q, 3)); return g; }     // la pièce à sa vraie taille, pour la répéter
 function gerbe(p, n, couleur = [0.92, 0.96, 1], force = 1) {
   const P = poudre.pts.geometry.attributes.position, C = poudre.pts.geometry.attributes.color;
   for (let i = 0; i < n; i++) { const k = poudre.k = (poudre.k + 1) % P.count, a = Math.random() * 6.28, r = (0.6 + Math.random() * 1.8) * force; P.setXYZ(k, p.x + Math.cos(a) * 0.2, p.y + 0.08, p.z + Math.sin(a) * 0.2); C.setXYZ(k, ...couleur); poudre.v[k].set(Math.cos(a) * r, (0.8 + Math.random() * 2.2) * force, Math.sin(a) * r); poudre.vie[k] = 0.5 + Math.random() * 0.5; }
@@ -225,7 +290,7 @@ let sonné = false, musique = null;
 function note(f, t, durée, v, type = "sine", glisse = 0) { const a = audio(), o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (glisse) o.frequency.exponentialRampToValueAtTime(glisse, t + durée); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + durée); o.connect(g).connect(a.destination); o.start(t); o.stop(t + durée + 0.02); }
 const SONS = {
   saut: (t) => note(300, t, 0.2, 0.1, "triangle", 640), double: (t) => note(460, t, 0.24, 0.1, "triangle", 980), pose: (t) => note(150, t, 0.12, 0.14, "sine", 70),
-  chute: (t) => note(620, t, 0.6, 0.11, "triangle", 120), grelot: (t) => { for (const [k, f] of [[0, 2300], [0.05, 2750], [0.11, 2500]]) { note(f, t + k, 0.35, 0.03); note(f * 1.51, t + k, 0.22, 0.015); } },
+  givre: (t) => { [2100, 1700, 2600, 1400].forEach((f, k) => note(f, t + k * 0.05, 0.3, 0.05, "sine", f * 0.7)); }, choc: (t) => { note(520, t, 0.5, 0.12, "triangle", 500); note(1310, t, 0.4, 0.05, "sine", 1290); }, ressort: (t) => { note(180, t, 0.34, 0.14, "triangle", 760); note(360, t + 0.04, 0.3, 0.05, "sine", 1500); }, chute: (t) => note(620, t, 0.6, 0.11, "triangle", 120), grelot: (t) => { for (const [k, f] of [[0, 2300], [0.05, 2750], [0.11, 2500]]) { note(f, t + k, 0.35, 0.03); note(f * 1.51, t + k, 0.22, 0.015); } },
   attrape: (t) => [523, 659, 784, 1047].forEach((f, k) => note(f, t + k * 0.09, 0.5, 0.09, "triangle")),
 };
 const son = (n) => { if (sonné) SONS[n](audio().currentTime); };
@@ -303,26 +368,43 @@ export function animerIntro(dt, camera) {         // rend « vrai » tant que la
 
 // ---------- la course ----------
 let j = null;                                     // tout ce qui change pendant la partie
-export function entrer(elle, animElle, corps, son_, fin) {
+export function entrer(n, elle, animElle, corps, son_, fin, camera) {
+  choisir(n); for (const o of [lumières, neige, poudre.pts, ombreElle, ombreRenne]) if (o !== lumières) monde.add(o);
+  camera.far = n === 2 ? 1100 : 500; camera.updateProjectionMatrix();
   sonné = son_; éclat.value = 1; monde.add(elle, renne); renne.scale.setScalar(1);
   j = { elle, animElle, corps, fin, t: 0, vy: 0, enAir: false, sur: plateformes[0], dernière: plateformes[0], double: true, bordure: 0, mémoire: 0, chutes: 0, tombe: 0, d: 2, attend: 0, humeur: 3, phase: "course", ronde: 0, angle: 0, yCam: 0, attrape: false, recul: 0, dits: new Set() };
-  for (const p of plateformes) { p.p.copy(p.base); p.avant.copy(p.base); }
+  for (const p of plateformes) { p.p.copy(p.base); p.avant.copy(p.base); p.usure = 0; p.g.scale.setScalar(1); p.g.position.copy(p.p); }
   elle.position.set(0, 0, 1.4); elle.rotation.y = Math.PI; j.yCam = 0;
   const p = plateformes[2]; renne.position.set(p.p.x, p.p.y, p.p.z); renne.rotation.y = 0; bond = null; anime("Tirer_Langue", { fois: true });
-  if (sonné) lancerMusique();
+  if (sonné && !musique) lancerMusique();
+  if (n === 2) crier("Neuille !", 2.4, true);
   tournerPanneaux(V(0, 3, 9)); setTimeout(() => $("voile").classList.remove("plein"), 120);
 }
-export function quitter() { couperMusique(); $("bulle").hidden = true; monde.remove(renne); j = null; }
+export function quitter(suite = false) { if (!suite) couperMusique(); $("bulle").hidden = true; monde.remove(renne); j = null; }
 export const peutAttraper = () => !!j && j.attrape && j.phase === "ronde";
 export function attraper() { if (!peutAttraper()) return; j.phase = "prise"; j.t0 = 0; bond = null; j.sur = place; j.enAir = false; j.vy = 0; j.elle.position.y = place.p.y; j.animElle.couper(); son("attrape"); gerbe(renne.position, 40, [1, 0.85, 0.4], 1.5); anime("Attente"); }
 const dessus = (p, x, z, marge) => { const dx = x - p.p.x, dz = z - p.p.z; return p.rond ? Math.hypot(dx, dz) < p.a + marge : Math.abs(dx) < p.a + marge && Math.abs(dz) < p.b + marge; };
 const horizon = V(0, 0, 0), regard = V(0, 0, 0);
-export const essai = { plateformes, j: () => j, renne };     // pour les essais automatiques
+export const essai = { get plateformes() { return plateformes; }, j: () => j, renne };     // pour les essais automatiques
 
 // cmd : { dir, force, sprinte, saute, lacet, plongée, libre } ; « libre » : elle ne touche pas à la caméra en ce moment. Rend le nouveau lacet.
 export function avancer(dt, cmd, camera) {
   const e = j.elle, P = e.position; j.t += dt;
-  for (const p of plateformes) if (p.bouge) { p.avant.copy(p.p); p.p.x = p.base.x + Math.sin(j.t * 0.85 + p.i) * p.bouge; p.p.y = p.base.y + Math.sin(j.t * 1.7 + p.i) * 0.12; p.g.position.copy(p.p); p.g.rotation.z = Math.sin(j.t * 1.7 + p.i) * 0.025; if (Math.random() < dt * 14) gerbe(V(p.p.x + (Math.random() - 0.5) * 4, p.p.y - 1.8, p.p.z + (Math.random() - 0.5) * 2), 1, [1, 0.82, 0.4], 0.5); }
+  for (const p of plateformes) if (p.ressort) { p.tasse = Math.max(0, p.tasse - dt * 2.2); const s = Math.sin(p.tasse * 14) * p.tasse * 0.22; p.g.scale.set(1 + s * 0.5, 1 - s, 1 + s * 0.5); }
+  for (const p of plateformes) if (p.bouge || p.monte) { p.avant.copy(p.p); p.p.x = p.base.x + Math.sin(j.t * 0.85 + p.i) * p.bouge; p.p.y = p.base.y + (p.monte ? Math.sin(j.t * 0.9 + p.i) * p.monte : Math.sin(j.t * 1.7 + p.i) * 0.12); p.g.position.copy(p.p); if (!p.bouge) continue; p.g.rotation.z = Math.sin(j.t * 1.7 + p.i) * 0.025; if (Math.random() < dt * 14) gerbe(V(p.p.x + (Math.random() - 0.5) * 4, p.p.y - 1.8, p.p.z + (Math.random() - 0.5) * 2), 1, [1, 0.82, 0.4], 0.5); }
+  if (niveau === 2) for (const p of plateformes) {
+    if (p.tourne) p.o.rotation.y += p.tourne * dt;
+    for (const q of p.aiguilles) { q.a += q.v * dt; q.o.rotation.y = q.a; }
+    if (p.usure > 0) {                            // le flocon : il tremble, tombe en poussière, puis se reforme
+      const u0 = p.usure; p.usure += dt; const u = p.usure;
+      if (u < TENUE) { const f = (u / TENUE) ** 2 * 0.09; p.g.position.x = p.p.x + Math.sin(j.t * 47) * f; p.g.rotation.z = Math.sin(j.t * 39) * f * 0.5; if (Math.random() < dt * 22) gerbe(V(p.p.x + (Math.random() - 0.5) * 3, p.p.y - 0.3, p.p.z + (Math.random() - 0.5) * 3), 1, [0.6, 0.85, 1], 0.4); }
+      else {
+        if (u0 < TENUE) { son("givre"); gerbe(p.p, 34, [0.65, 0.88, 1], 2); if (j.sur === p) { j.sur = null; j.enAir = true; j.vy = 0; } }
+        const v = u - TENUE; p.g.position.set(p.p.x, p.p.y - v * v * 7, p.p.z); p.g.rotation.z = v * 0.5; p.g.scale.setScalar(Math.max(0.001, 1 - v * 1.3));
+        if (v > ABSENCE) { const k = Math.min(1, (v - ABSENCE) / 0.4); p.g.position.copy(p.p); p.g.rotation.z = 0; p.g.scale.setScalar(k); if (k === 1) p.usure = 0; }
+      }
+    }
+  }
   // ---- elle
   const veut = cmd.dir.lengthSq() > 0, fige = j.phase === "prise" || j.phase === "envol" || j.tombe > 0;
   const fx = -Math.sin(cmd.lacet), fz = -Math.cos(cmd.lacet);
@@ -330,7 +412,13 @@ export function avancer(dt, cmd, camera) {
   if (cmd.sprinte && !veut) { mx = Math.sin(e.rotation.y); mz = Math.cos(e.rotation.y); }
   const bouge = !fige && (veut || cmd.sprinte), allure = cmd.sprinte ? "sprint" : cmd.force > 0.5 ? "course" : "marche", v = !bouge ? 0 : { sprint: 8.6, course: 6.8, marche: 1.6 }[allure];
   j.vx = (j.vx || 0) + (mx * v - (j.vx || 0)) * Math.min(1, dt * (j.enAir ? 7 : 16)); j.vz = (j.vz || 0) + (mz * v - (j.vz || 0)) * Math.min(1, dt * (j.enAir ? 7 : 16));
+  if (j.choc > 0) { j.choc -= dt; j.vx = j.cx; j.vz = j.cz; }              // l'aiguille l'a balayée : une demi-seconde sans rien diriger
   if (fige) j.vx = j.vz = 0;
+  if (j.sur?.tourne) { const p = j.sur, a = p.tourne * dt, dx = P.x - p.p.x, dz = P.z - p.p.z; P.x = p.p.x + dx * Math.cos(a) + dz * Math.sin(a); P.z = p.p.z - dx * Math.sin(a) + dz * Math.cos(a); e.rotation.y += a; }     // l'horloge l'emporte
+  if (niveau === 2 && !fige && !(j.choc > 0)) for (const p of plateformes) for (const q of p.aiguilles) {
+    const dx = P.x - p.p.x, dz = P.z - p.p.z, h = P.y - p.p.y, l = dx * Math.cos(q.a) - dz * Math.sin(q.a), w = dx * Math.sin(q.a) + dz * Math.cos(q.a);
+    if (h > -0.1 && h < 0.5 && l > 0.5 && l < 2.3 * p.k && Math.abs(w) < 0.42) { const s = -Math.sign(q.v), c = 4.4; j.cx = Math.sin(q.a) * c * s + Math.cos(q.a) * 1.5; j.cz = Math.cos(q.a) * c * s - Math.sin(q.a) * 1.5; j.choc = 0.45; j.vy = 6.5; j.sur = null; j.enAir = true; j.double = true; j.bordure = 0; j.corps.décolle(); son("choc"); gerbe(P, 18, [1, 0.82, 0.4], 1.3); }
+  }
   if (j.sur) { P.x += j.sur.p.x - j.sur.avant.x; P.y = j.sur.p.y; }          // le traîneau l'emporte avec lui
   P.x += j.vx * dt; P.z += j.vz * dt;
   if (bouge) { versAngle(e, Math.atan2(mx, mz), dt * 12); j.animElle.couper(); }
@@ -349,10 +437,14 @@ export function avancer(dt, cmd, camera) {
   if (!j.sur && j.tombe <= 0) {
     const y0 = P.y; j.vy -= GRAVITÉ * dt; P.y += j.vy * dt;
     for (const p of plateformes) {
+      if (p.usure > TENUE) continue;              // un flocon tombé ne porte plus
       if (Math.abs(P.z - p.p.z) > p.b + 1) continue;
       const h = p.p.y;
       if (j.vy <= 0 && dessus(p, P.x, P.z, 0.34) && ((y0 >= h - 0.06 && P.y <= h) || (P.y < h && P.y > h - 0.6))) {      // la tolérance rattrape les sauts un peu courts
         P.y = h; j.corps.atterrit(j.vy); if (j.vy < -5) { son("pose"); gerbe(P, 12); } j.vy = 0; j.sur = p; j.enAir = false; p.avant.copy(p.p);
+        if (p.fragile && !p.usure) p.usure = 0.001;
+        if (!p.fragile) j.refuge = p;
+        if (p.ressort) { j.vy = 16.4; j.sur = null; j.enAir = true; j.double = true; j.bordure = 0; p.tasse = 1; j.corps.décolle(); son("ressort"); gerbe(P, 22, [1, 0.7, 0.85], 1.4); }     // le nuage rose la renvoie bien plus haut
         if (p !== j.dernière) { j.dernière = p; j.chutes = 0; } break;
       }
       if (P.y < h - 0.6 && P.y > p.bas && dessus(p, P.x, P.z, 0.2)) {        // elle a heurté le côté : elle glisse le long du mur
@@ -361,12 +453,12 @@ export function avancer(dt, cmd, camera) {
         else if (p.a - Math.abs(dx) < p.b - Math.abs(dz)) P.x = p.p.x + Math.sign(dx) * (p.a + 0.2); else P.z = p.p.z + Math.sign(dz) * (p.b + 0.2);
       }
     }
-    if (P.y < Math.max(sol(P.x, P.z) - 0.4, j.dernière.p.y - 7.5)) { j.tombe = 1.5; j.chutes++; j.vy = 0; gerbe(V(P.x, sol(P.x, P.z) + 0.2, P.z), 45, undefined, 2); son("chute"); crier("Bakayaro !", 2, true); if (!bond && j.phase === "course") anime("Rire"); }
+    if (P.y < Math.max(fond(P.x, P.z) - 0.4, j.dernière.p.y - 7.5)) { j.tombe = 1.5; j.chutes++; j.vy = 0; gerbe(V(P.x, Math.max(P.y, fond(P.x, P.z) + 0.2), P.z), 45, undefined, 2); son("chute"); crier("Bakayaro !", 2, true); if (!bond && j.phase === "course") anime("Rire"); }
   }
   if (j.tombe > 0) {
     const t0 = j.tombe; j.tombe -= dt; if (t0 > 0.6 && j.tombe <= 0.6) $("voile").classList.add("plein");
     P.y -= dt * 1.5;
-    if (j.tombe <= 0) { const p = j.dernière; P.set(p.p.x, p.p.y, p === place ? p.p.z + 7 : p.p.z); j.vx = j.vz = j.vy = 0; j.sur = p; p.avant.copy(p.p); j.enAir = false; j.yCam = p.p.y; e.rotation.y = Math.PI; j.retour = true; $("voile").classList.remove("plein"); if (!bond && j.phase === "course") anime("Attente"); }
+    if (j.tombe <= 0) { const p = j.dernière = j.refuge || j.dernière; for (const q of plateformes) if (q.usure) { q.usure = 0; q.g.scale.setScalar(1); q.g.rotation.z = 0; q.g.position.copy(q.p); } P.set(p.p.x, p.p.y, p === place ? p.p.z + 7 : p.p.z + (p.aiguilles?.length ? p.b * 0.86 : 0)); j.vx = j.vz = j.vy = 0; j.sur = p; p.avant.copy(p.p); j.enAir = false; j.yCam = p.p.y; e.rotation.y = Math.PI; j.retour = true; $("voile").classList.remove("plein"); if (!bond && j.phase === "course") anime("Attente"); }
   }
   j.animElle.jouer(j.enAir ? "repos" : bouge ? allure : "repos"); j.animElle.vivre(dt, true); j.corps.pose(dt, j.enAir, j.vy, j.t);
 
@@ -375,9 +467,11 @@ export function avancer(dt, cmd, camera) {
   const ici = j.sur ? j.sur.i : -1, écart = Math.hypot(renne.position.x - P.x, renne.position.z - P.z), face = Math.atan2(P.x - renne.position.x, P.z - renne.position.z);
   if (animerBond(dt)) { /* il est en l'air */ }
   else if (j.phase === "course") {
-    const p = plateformes[j.d]; renne.position.x += p.p.x - p.avant.x; if (p.bouge) renne.position.y = p.p.y;
+    const p = plateformes[j.d]; renne.position.x += p.p.x - p.avant.x; if (p.bouge || p.monte) renne.position.y = p.p.y;
+    if (p.aiguilles?.length) { const dx = renne.position.x - p.p.x, dz = renne.position.z - p.p.z; let h = 0; for (const q of p.aiguilles) { const l = dx * Math.cos(q.a) - dz * Math.sin(q.a), w = dx * Math.sin(q.a) + dz * Math.cos(q.a); if (l > 0) h = Math.max(h, Math.exp(-((w / 1.3) ** 4))); } renne.position.y = p.p.y + h * 1.0; }     // il saute l'aiguille sans même y penser
+    if (niveau === 2 && !p.bouge && !p.tourne && écart < 26) for (const [rang, clé, texte] of [[17, "tapis2", "T'es plus rapide pour le tapis de douche !"], [33, "nulle2", "Je t'aime, mais tu es nulle."]]) if (j.d >= rang && !j.dits.has(clé)) { j.dits.add(clé); crier(texte, 3.4); anime("Parler"); j.humeur = 3.2; }
     versAngle(renne, face, dt * 8); j.attend += dt; j.humeur -= dt;
-    if (j.d >= 7 && !j.dits.has("tapis") && écart < 24 && !p.bouge) { j.dits.add("tapis"); crier("T'es plus rapide pour le tapis de douche !", 3.6); anime("Parler"); j.humeur = 3.4; j.attend = -1.6; }
+    if (niveau === 1 && j.d >= 7 && !j.dits.has("tapis") && écart < 24 && !p.bouge) { j.dits.add("tapis"); crier("T'es plus rapide pour le tapis de douche !", 3.6); anime("Parler"); j.humeur = 3.4; j.attend = -1.6; }
     if (j.humeur <= 0) { const g = ["Tirer_Langue", "Rire", "Attente"][Math.floor(Math.random() * 3)]; anime(g, { fois: g === "Tirer_Langue" }); j.humeur = 2 + Math.random() * 1.5; }
     const talonne = j.dernière.i - j.d + 1;       // 0 : elle est juste derrière ; plus : elle l'a rattrapé, il met deux plateformes d'un coup
     if (talonne >= 0 && (j.attend > 0.5 || talonne > 0 || j.pressé)) {
@@ -388,7 +482,7 @@ export function avancer(dt, cmd, camera) {
     }
   } else if (j.phase === "ronde") {               // sur la place, il tourne autour du sapin ; il se fatigue, petit à petit
     if (j.sur === place) j.ronde += dt;
-    const vite = écart > 9 && j.ronde < 1 ? 0 : Math.max(2.6, 8.4 - j.ronde * 0.42), sens = 1;
+    const vite = écart > 9 && j.ronde < 1 ? 0 : niveau === 2 ? Math.max(2.8, 9 - j.ronde * 0.36) : Math.max(2.6, 8.4 - j.ronde * 0.42), sens = niveau === 2 && Math.floor(j.ronde / 4.2) % 2 ? -1 : 1;     // sur la lune, il change de sens pour l'embrouiller
     if (vite === 0) { versAngle(renne, face, dt * 8); if ((j.humeur -= dt) <= 0) { anime("Tirer_Langue", { fois: true }); j.humeur = 2.6; } }
     else {
       j.angle += sens * vite * dt / 5.6; const x = place.p.x + Math.sin(j.angle) * 5.6, z = place.p.z + Math.cos(j.angle) * 5.6, dx = x - renne.position.x, dz = z - renne.position.z, d = Math.hypot(dx, dz), k = Math.min(1, vite * 1.25 * dt / (d || 1));
@@ -398,15 +492,21 @@ export function avancer(dt, cmd, camera) {
   } else if (j.phase === "prise") {
     j.t0 += dt; const t = j.t0; P.x += (renne.position.x + Math.sin(e.rotation.y + Math.PI) * 1.15 - P.x) * Math.min(1, dt * 7); P.z += (renne.position.z + Math.cos(e.rotation.y + Math.PI) * 1.15 - P.z) * Math.min(1, dt * 7);
     versAngle(e, Math.atan2(renne.position.x - P.x, renne.position.z - P.z), dt * 9); versAngle(renne, face, dt * 6);
-    if (t > 0.9 && !j.dits.has("nulle")) { j.dits.add("nulle"); anime("Parler"); crier("Je t'aime, mais tu es nulle.", 3.4); }
-    if (t > 4.1) { j.phase = "envol"; j.t0 = 0; bondir(V(renne.position.x * 0.4 + 6, place.p.y + 13, place.p.z - 24), { geste: "Vrille_Tornade", haut: 5, vite: 0.62 }); gerbe(renne.position, 50, [1, 0.85, 0.4], 2); }
+    if (niveau === 2) {                           // cette fois, il se laisse attraper pour de bon
+      if (t > 1 && !j.dits.has("fin")) { j.dits.add("fin"); anime("Parler"); crier("Je savais que tu y arriverais.", 4.6); }
+      if (t > 4.4 && !j.dits.has("joie")) { j.dits.add("joie"); anime("Rire"); }
+      if ((j.feu = (j.feu || 0) - dt) < 0) { j.feu = 0.22; const a = Math.random() * 6.28, d = 3 + Math.random() * 5; gerbe(V(place.p.x + Math.cos(a) * d, place.p.y + 2.5 + Math.random() * 4, place.p.z + Math.sin(a) * d), 9, [[1, 0.8, 0.35], [1, 0.55, 0.75], [0.55, 0.9, 1]][Math.floor(Math.random() * 3)], 1.5); }
+      if (t > 6.6) $("voile").classList.add("plein");
+      if (t > 7.3) { const f = j.fin; quitter(); f(); return cmd.lacet; }
+    } else if (t > 0.9 && !j.dits.has("nulle")) { j.dits.add("nulle"); anime("Parler"); crier("Je t'aime, mais tu es nulle.", 3.4); }
+    if (niveau === 1 && t > 4.1) { j.phase = "envol"; j.t0 = 0; bondir(V(renne.position.x * 0.4 + 6, place.p.y + 13, place.p.z - 24), { geste: "Vrille_Tornade", haut: 5, vite: 0.62 }); gerbe(renne.position, 50, [1, 0.85, 0.4], 2); }
   }
-  if (j.phase === "envol") { j.t0 += dt; if (j.t0 > 0.6 && Math.random() < 0.6) gerbe(renne.position, 2, [1, 0.85, 0.4], 0.6); versAngle(e, Math.atan2(renne.position.x - P.x, renne.position.z - P.z), dt * 4); if (j.t0 > 1.75) $("voile").classList.add("plein"); if (j.t0 > 2.4) { const f = j.fin; quitter(); f(); return cmd.lacet; } }
+  if (j.phase === "envol") { j.t0 += dt; if (j.t0 > 0.6 && Math.random() < 0.6) gerbe(renne.position, 2, [1, 0.85, 0.4], 0.6); versAngle(e, Math.atan2(renne.position.x - P.x, renne.position.z - P.z), dt * 4); if (j.t0 > 1.75) $("voile").classList.add("plein"); if (j.t0 > 2.4) { const f = j.fin; quitter(true); f(); return cmd.lacet; } }
 
   // ---- les ombres, la neige, le ciel
-  const poseOmbre = (o, q, l, L, ry) => { let h = -99; for (const p of plateformes) if (dessus(p, q.x, q.z, 0.1) && p.p.y > h && p.p.y < q.y + 0.5) h = p.p.y; if (h === -99) h = sol(q.x, q.z); const f = Math.max(0, 1 - (q.y - h) / 5); o.position.set(q.x, h + 0.05, q.z); o.scale.set(l * (0.7 + 0.3 * f), L * (0.7 + 0.3 * f), 1); o.rotation.z = ry; o.material.opacity = 0.25 + 0.55 * f; };
+  const poseOmbre = (o, q, l, L, ry) => { let h = -99; for (const p of plateformes) if (!(p.usure > TENUE) && dessus(p, q.x, q.z, 0.1) && p.p.y > h && p.p.y < q.y + 0.5) h = p.p.y; if (h === -99) h = fond(q.x, q.z); const f = Math.max(0, 1 - (q.y - h) / 5); o.position.set(q.x, h + 0.05, q.z); o.scale.set(l * (0.7 + 0.3 * f), L * (0.7 + 0.3 * f), 1); o.rotation.z = ry; o.material.opacity = 0.25 + 0.55 * f; };
   poseOmbre(ombreElle, P, 1.25, 1.25, 0); poseOmbre(ombreRenne, renne.position, 1.3, 2.3, renne.rotation.y);
-  neige.material.uniforms.t.value = j.t; neige.material.uniforms.o.value.copy(camera.position); voûte.material.uniforms.t.value = j.t; voûte.position.copy(camera.position); animerPoudre(dt);
+  neige.material.uniforms.t.value = j.t; neige.material.uniforms.o.value.copy(camera.position); if (niveau === 2) animerCiel(j.t, dt, camera); else { voûte.material.uniforms.t.value = j.t; voûte.position.copy(camera.position); } animerPoudre(dt);
 
   // ---- la caméra : elle regarde d'elle-même vers la suite du parcours, sauf quand son doigt la tourne
   let lacet = cmd.lacet;
@@ -421,8 +521,8 @@ export function avancer(dt, cmd, camera) {
   camera.position.set(P.x + Math.sin(lacet) * r, j.yCam + 1.55 + j.recul * Math.sin(pl), P.z + Math.cos(lacet) * r);
   regard.set(P.x, j.yCam + 2.15, P.z); if (j.phase === "envol") regard.lerp(renne.position, Math.min(0.8, j.t0 * 0.5));
   camera.lookAt(regard);
-  if (j.vueArbres === undefined || Math.abs(camera.position.z - j.vueArbres) + Math.abs(camera.position.x - j.vueArbresX) > 0.6) { j.vueArbres = camera.position.z; j.vueArbresX = camera.position.x; tournerPanneaux(camera.position); }
-  for (const p of plateformes) p.g.visible = p.p.z < camera.position.z + p.b + 6 && p.p.z > camera.position.z - 95;
+  if (niveau === 1) if (j.vueArbres === undefined || Math.abs(camera.position.z - j.vueArbres) + Math.abs(camera.position.x - j.vueArbresX) > 0.6) { j.vueArbres = camera.position.z; j.vueArbresX = camera.position.x; tournerPanneaux(camera.position); }
+  for (const p of plateformes) p.g.visible = p.p.z < camera.position.z + p.b + 6 && p.p.z > camera.position.z - (niveau === 2 ? 125 : 95) || p === place;
   finesse(camera.position.distanceTo(renne.position));
   suivreBulle(camera, dt);
   return lacet;
