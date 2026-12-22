@@ -229,12 +229,27 @@ const SONS = {
   attrape: (t) => [523, 659, 784, 1047].forEach((f, k) => note(f, t + k * 0.09, 0.5, 0.09, "triangle")),
 };
 const son = (n) => { if (sonné) SONS[n](audio().currentTime); };
-function boîteÀMusique() {                        // « Vive le vent » (Jingle Bells, 1857), à la boîte à musique
-  const M = "E2 E2 E4 E2 E2 E4 E2 G2 C3 D1 E8 F2 F2 F3 F1 F2 E2 E2 E1 E1 E2 D2 D2 E2 D4 G4 E2 E2 E4 E2 E2 E4 E2 G2 C3 D1 E8 F2 F2 F3 F1 F2 E2 E2 E1 E1 G2 G2 F2 D2 C8".split(" ");
-  const H = { C: 1046.5, D: 1174.7, E: 1318.5, F: 1396.9, G: 1568 }, pas = 0.145;
-  const jouer = () => { let t = audio().currentTime + 0.1; for (const n of M) { note(H[n[0]], t, 0.9, 0.022); note(H[n[0]] * 2.005, t, 0.4, 0.006); if (+n[1] > 1) note(H[n[0]] / 4, t, 0.6, 0.02, "triangle"); t += +n[1] * pas; } musique = setTimeout(jouer, (t - audio().currentTime + 0.8) * 1000); };
-  jouer();
+// « Vive le vent » (Jingle Bells, 1857), joué par de vrais instruments (échantillons VSCO 2 CE, domaine public, et MuseScore General).
+// Le fichier contient une seconde de plus que la boucle : on boucle à l'intérieur, sans jamais entendre de coupure.
+const BOUCLE = 62.4;
+let disque = null;
+async function lancerMusique() {
+  const moi = musique = { source: null, volume: null };
+  try {
+    const a = audio();
+    disque ||= await a.decodeAudioData(await tampon("vive_le_vent.mp3"));
+    if (musique !== moi) return;                  // la course s'est arrêtée pendant le chargement
+    const s = moi.source = a.createBufferSource(), g = moi.volume = a.createGain();
+    s.buffer = disque; s.loop = true; s.loopStart = 0.3; s.loopEnd = 0.3 + BOUCLE;
+    g.gain.value = 0.42; s.connect(g).connect(a.destination); s.start();
+  } catch { /* sans musique, la course continue */ }
 }
+function couperMusique() {
+  const m = musique; musique = null;
+  if (!m?.source) return;
+  const t = audio().currentTime; m.volume.gain.setValueAtTime(0.42, t); m.volume.gain.linearRampToValueAtTime(0, t + 1.2); m.source.stop(t + 1.25);
+}
+document.addEventListener("visibilitychange", () => { if (musique?.volume) musique.volume.gain.value = document.hidden ? 0 : 0.42; });
 
 // ---------- la bulle du renne ----------
 let bulleReste = 0;
@@ -294,10 +309,10 @@ export function entrer(elle, animElle, corps, son_, fin) {
   for (const p of plateformes) { p.p.copy(p.base); p.avant.copy(p.base); }
   elle.position.set(0, 0, 1.4); elle.rotation.y = Math.PI; j.yCam = 0;
   const p = plateformes[2]; renne.position.set(p.p.x, p.p.y, p.p.z); renne.rotation.y = 0; bond = null; anime("Tirer_Langue", { fois: true });
-  if (sonné) boîteÀMusique();
+  if (sonné) lancerMusique();
   tournerPanneaux(V(0, 3, 9)); setTimeout(() => $("voile").classList.remove("plein"), 120);
 }
-export function quitter() { clearTimeout(musique); musique = null; $("bulle").hidden = true; monde.remove(renne); j = null; }
+export function quitter() { couperMusique(); $("bulle").hidden = true; monde.remove(renne); j = null; }
 export const peutAttraper = () => !!j && j.attrape && j.phase === "ronde";
 export function attraper() { if (!peutAttraper()) return; j.phase = "prise"; j.t0 = 0; bond = null; j.sur = place; j.enAir = false; j.vy = 0; j.elle.position.y = place.p.y; j.animElle.couper(); son("attrape"); gerbe(renne.position, 40, [1, 0.85, 0.4], 1.5); anime("Attente"); }
 const dessus = (p, x, z, marge) => { const dx = x - p.p.x, dz = z - p.p.z; return p.rond ? Math.hypot(dx, dz) < p.a + marge : Math.abs(dx) < p.a + marge && Math.abs(dz) < p.b + marge; };
