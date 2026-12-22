@@ -103,22 +103,7 @@ export function montrer(oui) {
   if (groupe) groupe.visible = oui;
   if (oui) toileVide(toile);
 }
-// L'appel : la caméra avance vers la toile, la lumière tremble, ses yeux s'allument. Rend « vrai » tant que la scène tient la caméra.
-let appel = null; const yeux = [];
-export function appeler(camera, fin) {
-  if (!yeux.length) for (const u of [0.4835, 0.5225]) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: braises.material.map, transparent: true, depthWrite: false, toneMapped: false })); m.position.set((u - 0.5) * TABLEAU.l, TABLEAU.y + (0.5 - 0.3165) * TABLEAU.h, TABLEAU.z + 0.1); groupe.add(m); yeux.push(m); }
-  const d = new THREE.Vector3(); camera.getWorldDirection(d); appel = { t0: performance.now(), de: camera.position.clone(), vu: camera.position.clone().addScaledVector(d, 7), fin };
-}
-export function animerAppel(camera) {
-  if (!appel) return false;
-  const k = Math.min(1, (performance.now() - appel.t0) / 3000), e = k * k * (3 - 2 * k), h = TABLEAU.y + (0.5 - 0.3165) * TABLEAU.h, s = e * e * 0.07;
-  camera.position.lerpVectors(appel.de, new THREE.Vector3(0, h - 0.2, TABLEAU.z + 1.5), e); camera.position.x += (Math.random() - 0.5) * s; camera.position.y += (Math.random() - 0.5) * s;
-  camera.lookAt(appel.vu.clone().lerp(new THREE.Vector3(0, h, TABLEAU.z), Math.min(1, e * 1.5)));
-  for (const o of yeux) { o.visible = true; o.material.opacity = Math.min(1, k * 1.6); o.scale.setScalar(0.03 + e * 0.3 + Math.random() * e * 0.05); }
-  for (const r of roues) r.o.rotation[r.axe] += r.v * 0.12 * k;       // et toute sa machine s'emballe
-  if (k >= 1) { const f = appel.fin; appel = null; for (const o of yeux) o.visible = false; f(); }
-  return true;
-}
+export const image = () => toile;                      // sa peinture, pour la scène où elle se déchire
 export function animer(t, dt) {
   if (!groupe || !groupe.visible) return;
   for (const r of roues) r.o.rotation[r.axe] += r.v * dt;

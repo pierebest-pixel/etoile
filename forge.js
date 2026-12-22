@@ -100,7 +100,7 @@ export function préparer(renderer) {
 }
 
 // ---------- le son ----------
-const NOMS = ["phase1", "phase2", "phase3", "rugit", "impact", "boum", "lance", "engrenage", "blesse", "coeur", "ouvert", "cloche", "chute", "victoire"], tampons = {};
+const NOMS = ["phase1", "phase2", "phase3", "rugit", "impact", "boum", "lance", "engrenage", "blesse", "coeur", "ouvert", "cloche", "chute", "victoire", "tension", "dechire"], tampons = {};
 let chargés = null, avecSon = true, piste = null, voulue = 0;
 const sons = () => (chargés ||= Promise.all(NOMS.map(async (n) => { try { tampons[n] = await audio().decodeAudioData(await (await fetch(D + n + ".mp3")).arrayBuffer()); if (n === "phase" + voulue && j && !piste) musique(voulue); } catch { /* sans ce son, le combat continue */ } })));
 function jouer(n, v = 1, vite = 1) { if (!avecSon || !tampons[n]) return; const a = audio(), s = a.createBufferSource(), g = a.createGain(); s.buffer = tampons[n]; s.playbackRate.value = vite; g.gain.value = v; s.connect(g).connect(a.destination); s.start(); }
@@ -118,14 +118,15 @@ const PV = 5600, SEUILS = [1, 2 / 3, 1 / 3];
 let aide = 0, dernière = null;                        // aide : une défaite, un combat un peu plus doux
 const phaseDe = (pv) => (pv > j.max * SEUILS[1] ? 1 : pv > j.max * SEUILS[2] ? 2 : 3);
 function animer_(n, fondu = 0.22, vite = 1) { const a = actions[n]; if (!a) return; if (dernière === a && a.loop === THREE.LoopRepeat) { a.timeScale = vite; return; } a.reset(); a.timeScale = vite; a.setEffectiveWeight(1).play(); if (dernière && dernière !== a) dernière.crossFadeTo(a, fondu, false); dernière = a; }
-export function entrer({ elle, son, fin, depuis = 1 }) {
+export function entrer({ elle, son, fin, depuis = 1, jetée = null }) {
   avecSon = son; const coeurs = 5 + Math.min(2, aide), max = PV * (1 - 0.14 * Math.min(3, aide));
   j = { elle, fin, coeurs, coeursMax: coeurs, max, pv: max * SEUILS[depuis - 1], phase: depuis, p: new V(0, 0, -4), cap: 0, état: "entrée", t: 0, prochain: 1.4, suite: [], intouchable: 0, recul: new V(), secousse: 0, objets: [], faible: 0, lent: 1 - 0.07 * Math.min(3, aide), dit: new Set(), minute: 0, fumée: 0, vit: new V(), avantP: new V(0, 0, 6.5) };
-  elle.position.set(0, 0, 6.5); elle.rotation.y = Math.PI; monde.add(elle);
-  boss.visible = true; boss.position.copy(j.p); boss.rotation.y = 0; mixer.stopAllAction(); dernière = null; animer_("rugit", 0, 0.75); jouer("rugit", 0.9);
+  elle.position.set(0, 0, 6.5); elle.rotation.y = Math.PI; monde.add(elle); if (jetée) { j.jetée = 0; j.t = -1.15; jetée(); }
+  boss.visible = true; boss.scale.setScalar(1); boss.position.copy(j.p); boss.rotation.y = 0; mixer.stopAllAction(); dernière = null; if (jetée) animer_("repos", 0); else rugir();
   ombre.visible = true; $("duel").hidden = false; $("duel").className = "p" + depuis; tableau(); musique(depuis);
   for (const m of lueurs) m.emissiveIntensity = m.userData.i;
 }
+function rugir() { animer_("rugit", 0.15, 0.75); jouer("rugit", 0.9); }
 export const enCours = () => !!j;
 export function quitter() { if (!j) return; for (const o of j.objets) o.fini?.(); j = null; $("duel").hidden = true; annonce(""); lumCoeur.visible = ombre.visible = false; musique(0); }
 function tableau() {
@@ -236,11 +237,12 @@ export function limiter(p) {                         // elle reste sur la platef
 export const capVersLui = () => (j ? angleVers(j.elle.position, j.p) + Math.PI : 0);      // la caméra se cale derrière elle, face à lui
 export const figée = () => !!j && (j.état === "perdu" || (j.état === "entrée" && j.t < 1.4));
 export function avancer(dt, t) {
-  if (!j) return; j.t += dt; j.intouchable -= dt; j.faible -= dt; j.secousse = Math.max(0, j.secousse - dt * 1.4);
+  if (!j) return; if (j.t < 0 && j.t + dt >= 0) rugir(); j.t += dt; j.intouchable -= dt; j.faible -= dt; j.secousse = Math.max(0, j.secousse - dt * 1.4);
   const e = j.elle.position;
   const vx = (e.x - j.avantP.x) / Math.max(dt, 0.001), vz = (e.z - j.avantP.z) / Math.max(dt, 0.001); j.vit.x += (vx - j.vit.x) * Math.min(1, dt * 5); j.vit.z += (vz - j.vit.z) * Math.min(1, dt * 5); j.avantP.copy(e);      // sa course, pour viser là où elle va
   if (j.recul.lengthSq() > 0.1) { e.addScaledVector(j.recul, dt); j.recul.multiplyScalar(Math.max(0, 1 - dt * 7)); limiter(e); }
   j.elle.visible = !(j.intouchable > 0 && Math.floor(t * 15) % 2) || j.état === "perdu";
+  if (j.jetée !== undefined) { j.jetée += dt; if (j.jetée > 0.34) { j.jetée = undefined; jouer("impact", 0.8); gerbe(new V(e.x, 0.1, e.z), 26, 4); j.secousse = 0.7; } }      // il vient de la jeter là
   // les actions prévues, puis tout ce qui vole, roule ou brûle
   const S = j.suite; j.suite = []; for (const s of S) { s.t -= dt; if (["mort", "perdu", "change"].includes(j.état)) continue; if (s.t <= 0) s.faire(); else j.suite.push(s); }
   const O = j.objets; j.objets = []; for (const o of O) { if (["mort", "perdu", "change"].includes(j.état)) { o.fini?.(); continue; } if (!o.avancer(dt)) j.objets.push(o); }
@@ -280,11 +282,14 @@ const œil = new V(), regard = new V();
 export function cadrer(camera, elle, devant, plongée) {        // derrière elle, un peu au-dessus, les deux dans l'image
   const recul = 8.4 * Math.cos(plongée), P = elle.position; camera.position.set(P.x - devant.x * recul, Math.max(0.6, 2.3 + 8.4 * Math.sin(plongée)), P.z - devant.z * recul);
   const r = Math.hypot(camera.position.x, camera.position.z); if (r > 19) { camera.position.x *= 19 / r; camera.position.z *= 19 / r; }
+  if (j && j.t < 0) { const s = j.secousse * j.secousse * 0.5; camera.position.set(P.x + 1.5 + (hasard() - 0.5) * s, 1.15 + (hasard() - 0.5) * s, P.z - 3.9 + (j.t + 1.15) * 0.5); camera.lookAt(P.x, 0.95, P.z); return; }      // elle retombe sur la plateforme, avant qu'il ne rugisse
   if (!j) return; const k = Math.min(0.45, 3.4 / Math.max(1, P.distanceTo(j.p))); regard.lerpVectors(P, j.p, k); regard.y = 2.3;
   if (j.état === "entrée" && j.t < 1.6) { const f = 1 - j.t / 1.6, s = f * f * (3 - 2 * f); œil.set(j.p.x + 1.6, 3.3, j.p.z + 5.6); camera.position.lerp(œil, s); regard.lerp(poitrine.clone().setY(4.2), s); }
   if (j.état === "mort") { const f = Math.min(1, j.t / 1.8); regard.lerp(j.p.clone().setY(1.4), f * 0.8); }
   if (j.secousse > 0) { const s = j.secousse * j.secousse * 0.8; camera.position.x += (hasard() - 0.5) * s; camera.position.y += (hasard() - 0.5) * s; }
   camera.lookAt(regard);
 }
-export const jingle = (n, v) => jouer(n, v);
+export const jingle = (n, v, vite) => { const avant = avecSon; avecSon = true; jouer(n, v, vite); avecSon = avant; };
+export const corps = () => boss;                      // pour la scène où son bras sort du tableau
+export const pause = () => { mixer.stopAllAction(); dernière = null; animer_("repos", 0); mixer.update(0.01); };
 export const essai = { j: () => j, get aide() { return aide; }, blesser, attaque: (n) => { j.suite = []; vider(); j.état = n; j.t = 0; ATTAQUES[n](); } };       // pour les essais automatiques

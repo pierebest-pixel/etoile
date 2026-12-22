@@ -82,12 +82,9 @@ window.TEXTES = {
     accueil: [
       "N'avance pas trop vite. Regarde le socle : il est vide.",
       "Ton cadeau était là. Il l'a pris cette nuit.",
-      "Lui, c'est le Grinch mécanique. Il vole les Noëls des autres pour nourrir sa forge.",
-      "Il ne te le rendra pas gentiment. Pour le récupérer, il va falloir le battre.",
     ],
-    prête: "Il t'attend de l'autre côté de la toile. Tu y vas ?",
-    prêteChoix: ["J'y vais", "Pas encore"],
-    attente: "Sa forge s'ouvre… reste près de moi.",
+    retour: ["Tu tiens encore debout. Alors écoute-moi bien, cette fois."],
+    coupé: "Lui, c'est le Grinch mécanique. Il vole les Noëls des autres pour nourrir sa —",      // il n'a pas le temps de finir
     perdu: "Il t'a eue. Mais il a vacillé, je l'ai vu.",
     perduChoix: ["Reprendre ici", "Tout recommencer"],      // « reprendre » : une seule fois, à la phase où elle est tombée
     encorePerdu: "Il fatigue, lui aussi. Relève-toi.",

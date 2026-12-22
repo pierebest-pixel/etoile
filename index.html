@@ -126,6 +126,8 @@
   #voile { position: absolute; inset: 0; z-index: 8; background: #f4f8ff; opacity: 0; pointer-events: none; transition: opacity .55s; }
   #voile.plein { opacity: 1; }
   #voile.noir { background: #050203; }
+  #voile.vif { transition-duration: .22s; }
+  #nuit { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 38%, rgba(30,4,2,.55), #060102 88%); }
   /* le duel contre le Grinch : son nom, sa vie en trois phases, ses cœurs à elle */
   #duel { position: absolute; z-index: 4; left: 16px; right: 78px; top: calc(16px + env(safe-area-inset-top)); pointer-events: none; }
   #duel b { display: block; font-weight: normal; font-size: 15px; letter-spacing: .06em; color: #ffd9a0; text-shadow: 0 1px 4px #000, 0 0 12px #ff4a10; }
@@ -270,6 +272,7 @@
 <div id="bulle" hidden></div>
 <div id="voile"></div>
 <div id="duel" hidden><b>Le Grinch mécanique</b><div class="barre"><i></i><s></s><s></s></div><p></p><em></em></div>
+<div id="nuit"></div>
 <div id="dialogue" hidden><span id="replique"></span><div id="choix" hidden></div><small id="suite">Touche pour continuer</small></div>
 <div id="avis" hidden><div class="decor"></div><div class="pluie"></div>
   <div class="pastille"><svg viewBox="0 0 24 24"><path d="M12 0l2.2 7 6.3-3.5L17 9.8l7 2.2-7 2.2 3.5 6.3-6.3-3.5L12 24l-2.2-7-6.3 3.5L7 14.2 0 12l7-2.2L3.5 3.5 9.8 7z"/></svg></div>

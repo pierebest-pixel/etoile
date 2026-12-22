@@ -6,6 +6,7 @@ import { salle, SALLE, TABLEAU, toileVide, cinématique, animerCiné } from "./s
 import { décorerSalle, animerNoël } from "./noel.js";
 import * as grinch from "./grinch.js";
 import * as forge from "./forge.js";
+import * as prise from "./prise.js";
 import { combat } from "./combat.js";
 import * as course from "./course.js";
 import * as cadeaux from "./cadeaux.js";
@@ -59,13 +60,19 @@ function animateur(gltf) {
       enGeste = a; passer(a);
     },
     couper() { enGeste = null; },
+    apprendre(clips) { for (const c of clips) actions[c.name] = mixer.clipAction(c); },      // des gestes chargés plus tard, pour une scène
+    forcer(nom, { vite = 1, une = false, fondu = 0.2, départ = 0 } = {}) {
+      const a = actions[nom]; if (!a) return; a.reset(); a.setLoop(une ? THREE.LoopOnce : THREE.LoopRepeat, une ? 1 : Infinity); a.clampWhenFinished = une; a.timeScale = vite; a.time = départ; a.setEffectiveWeight(1).fadeIn(fondu).play();
+      if (courante && courante !== a) courante.fadeOut(fondu); courante = a; enGeste = une ? a : null;
+    },
+    libérer() { enGeste = null; },
     rythme(nom, k) { if (actions[nom]) actions[nom].timeScale = k; },   // accélère une animation
     vivre(dt, sourit) {
       mixer.update(dt);
       prochainClin -= dt;
       if (prochainClin < 0) { clin = 0.16; prochainClin = 2.2 + Math.random() * 3.5; }
       clin = Math.max(0, clin - dt);
-      sourire += ((sourit ? 1 : 0) - sourire) * Math.min(1, dt * 3);
+      sourire += (+sourit - sourire) * Math.min(1, dt * 3);
       for (const v of visages) {
         const d = v.morphTargetDictionary;
         if (d.Clignement !== undefined) v.morphTargetInfluences[d.Clignement] = clin > 0 ? Math.sin(Math.PI * (1 - clin / 0.16)) : 0;
@@ -398,7 +405,7 @@ function sortirSalle() {
 // La troisième grotte se charge à la première visite, derrière un voile blanc.
 async function entrerGrinch() {
   ouvert = true; $("voile").classList.add("plein"); $("agir").hidden = true;
-  try { await Promise.all([grinch.préparer(), new Promise((r) => setTimeout(r, 560))]); entrerSalle(3); }
+  try { await Promise.all([grinch.préparer(), new Promise((r) => setTimeout(r, 560))]); entrerSalle(3); if (!vaincu()) await Promise.race([préparerPrise().catch(() => {}), new Promise((r) => setTimeout(r, 6000))]); }
   catch { dire(T.salle3.panne); }
   ouvert = false; images = 0; depuis = performance.now(); $("voile").classList.remove("plein");
 }
@@ -408,19 +415,22 @@ const vaincu = () => localStorage.getItem("clairiere:grinch") === "1";
 const fermerQuestion = () => { $("dialogue").hidden = true; question = false; répliques = null; };
 const voiler = (noir) => { $("voile").className = "plein" + (noir ? " noir" : ""); return new Promise((r) => setTimeout(r, 620)); };
 let repriseForge = true;
+// Il ne lui laisse pas le choix : pendant l’explication, la toile éclate et son bras l’emporte.
+const préparerPrise = () => prise.préparer(renderer, animElle, animLui);
 async function lancerForge(direct = false) {
-  ouvert = true; $("manette").hidden = true; $("agir").hidden = true;
-  const chargée = forge.préparer(renderer); chargée.catch(() => {});
-  if (!direct) { ouvert = false; await new Promise((r) => grinch.appeler(camera, r)); ouvert = true; }
-  await voiler(true);
-  try { await chargée; } catch { $("voile").className = ""; ouvert = false; return dire(T.salle3.panne); }
-  repriseForge = true; duel(1);
+  $("manette").hidden = true; $("agir").hidden = true;
+  if (enMain) tenir("étui"); if (état !== "rangée") passer("rangée");
+  const chargée = direct ? forge.préparer(renderer) : préparerPrise();
+  const panne = () => { prise.abandonner(); fermerQuestion(); $("voile").className = ""; ouvert = false; dire(T.salle3.panne); };
+  if (direct) { ouvert = true; await voiler(true); try { await chargée; } catch { return panne(); } repriseForge = true; return duel(1); }
+  enAir = false; elle.position.y = 0;
+  prise.lancer({ elle, lui, animElle, animLui, son: Von.sound, image: grinch.image(), prête: chargée, panne, saisie: fermerQuestion, fin: () => { repriseForge = true; duel(1, true); } });
 }
-function duel(phase) {
+function duel(phase, jetée = false) {
   lieu = "forge"; for (const r of rayons) forge.monde.add(r.g, r.bouche, r.impact);
   if (enMain) tenir("étui"); if (état !== "rangée") passer("rangée");
   enAir = false; sauteVoulu = false; lacet = 0; plongée = 0.1; dernierRegard = 0; document.body.classList.add("en-forge");
-  forge.entrer({ elle, son: Von.sound, depuis: phase, fin: (gagné, tombée) => (gagné ? victoire() : défaite(tombée)) });
+  forge.entrer({ elle, son: Von.sound, depuis: phase, jetée: jetée ? () => animElle.forcer("atterrit", { une: true, fondu: 0, vite: 1.05 }) : null, fin: (gagné, tombée) => (gagné ? victoire() : défaite(tombée)) });
   ouvert = false; images = 0; depuis = performance.now(); horloge.getDelta(); $("voile").className = "";
 }
 function défaite(phase) {
@@ -432,7 +442,7 @@ function défaite(phase) {
 }
 function quitterForge(texte = null, puis = null) {
   document.body.classList.remove("en-forge"); lieu = "salle"; salle.add(elle); for (const r of rayons) salle.add(r.g, r.bouche, r.impact);
-  elle.visible = true; enAir = false; elle.position.set(0, 0, -3.6); elle.rotation.y = Math.PI; lacet = 0; plongée = 0.16; placerLui3();
+  elle.visible = true; enAir = false; elle.position.set(0, 0, -3.6); elle.rotation.y = Math.PI; lacet = 0; plongée = 0.16; lui.position.set(SALLE.lui3[0], 0, SALLE.lui3[1]); placerLui3();
   ouvert = false; images = 0; depuis = performance.now(); horloge.getDelta(); $("voile").className = ""; if (texte) dire(texte, puis);
 }
 async function victoire() {
@@ -453,9 +463,8 @@ function parlerSalle() {
     if (vaincu() && !cadeaux.choisi3() && !cadeaux.prêts()) return apporter3();
     if (vaincu() && !cadeaux.choisi3()) return dire(T.salle3.choix);
     if (vaincu()) return demander(T.salle3.revanche, T.salle3.revancheChoix, (i) => { fermerQuestion(); if (!i) lancerForge(); });
-    const oser = () => demander(T.salle3.prête, T.salle3.prêteChoix, (i) => { fermerQuestion(); if (!i) lancerForge(); });
-    if (saitPourLeVol) return oser();
-    saitPourLeVol = true; return dire(T.salle3.accueil, oser);
+    const lignes = saitPourLeVol ? T.salle3.retour : T.salle3.accueil; saitPourLeVol = true;
+    return dire(lignes, () => { demander(T.salle3.coupé, [], () => {}); lancerForge(); });      // sa phrase reste à l’écran, et il n’a pas le temps de la finir
   }
   if (numéro === 2) {
     if (étape() === 0) return dire(T.salle2.accueil, lancerCourse);
@@ -531,7 +540,7 @@ function direLaPhrase() {                       // devant le tableau : les morce
 // La date du jour. ?date=2027-02-14 la remplace, pour essayer les lettres et la boîte sans attendre.
 // Dans l'appli installée, cinq touches sur le titre du menu font croire qu'on est le 14 février 2027, jusqu'à la fermeture de l'appli.
 const ESSAI = "clairiere:essai-date";
-const VERSION = "0.36";
+const VERSION = "0.37";
 const aujourdhui = () => { const d = départ.get("date") || sessionStorage.getItem(ESSAI); return d ? new Date(d + "T12:00") : new Date(); };
 // Le 1er janvier 2027 est un vendredi : la semaine 0 va du 1er au 3, puis chaque lundi en ouvre une nouvelle (52 = du 27 au 31 décembre).
 const semaineDe = (d) => Math.floor((Math.round((new Date(2027, d.getMonth(), d.getDate()) - new Date(2027, 0, 1)) / 864e5) + 4) / 7);
@@ -829,7 +838,7 @@ Von.onResume(() => { pause = false; images = 0; depuis = performance.now(); horl
 
 renderer.setAnimationLoop(() => {
   const dt = Math.min(horloge.getDelta(), 0.05);
-  if (lieu === "salle" && grinch.animerAppel(camera)) { grinch.animer(horloge.elapsedTime, dt); animElle.vivre(dt, false); animLui.vivre(dt, false); renderer.render(salle, camera); return; }
+  if (lieu === "salle" && prise.enCours()) { if (pause) return; prise.animer(dt, camera); if (lieu === "salle") { grinch.animer(horloge.elapsedTime, dt); renderer.render(salle, camera); } return; }      // son bras sort du tableau
   if (animerCiné(camera)) {                      // la scène du tableau tient la caméra : les personnages continuent de respirer
     animElle.vivre(dt, false); animLui.vivre(dt, false);
     renderer.render(salle, camera);
