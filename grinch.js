@@ -21,7 +21,7 @@ function patine() {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
-function matières() {
+export function matières() {
   const p = patine();
   const métal = (c, roughness, envMapIntensity = 1.4) => new THREE.MeshStandardMaterial({ color: c, map: p, metalness: 1, roughness, envMap: reflets, envMapIntensity });
   const laqué = (c, roughness = 0.25, metalness = 0.3) => new THREE.MeshStandardMaterial({ color: c, roughness, metalness, envMap: reflets, envMapIntensity: 0.8 });
@@ -38,7 +38,7 @@ function matières() {
   };
 }
 // salle3.bin : un en-tête, puis pour chaque matière ses points sur 16 bits, ses normales sur 8 bits et ses triangles
-function monter(données, M) {
+export function monter(données, M, groupe, tourner) {      // tourner : ce qu'on fait des pièces qui bougent
   const n = new DataView(données).getUint32(0, true), tête = JSON.parse(new TextDecoder().decode(new Uint8Array(données, 4, n))), base = 4 + n;
   for (const { m, t, c, e, v, i, g: grand, o } of tête.l) {
     const pos = new Int16Array(données, base + o, v * 4), nor = new Int8Array(données, base + o + v * 8, v * 4), Idx = grand ? Uint32Array : Uint16Array, idx = new Idx(données, base + o + v * 12, i);
@@ -56,10 +56,10 @@ function monter(données, M) {
     }
     const pièce = new THREE.Mesh(g, matière);
     pièce.position.set(...c); pièce.scale.setScalar(e);
+    pièce.userData.m = m;
     if (m === "marbre") pièce.castShadow = pièce.receiveShadow = true;
     if (m === "vitre") pièce.renderOrder = 3;
-    if (t) { const [r, s] = tête.r[t - 1]; roues.push({ o: pièce, axe: Math.abs(c[0]) > 8.4 ? "x" : "z", v: s * (t % 2 ? 1 : -1) * 0.3 / r }); }      // les petites tournent plus vite, les voisines à contresens
-    groupe.add(pièce);
+    if (t) tourner(pièce, t, tête.r); else groupe.add(pièce);
   }
 }
 async function construire() {
@@ -67,7 +67,9 @@ async function construire() {
   const [données, tableau, cadre, relief, tapis, suie] = await Promise.all([
     fetch("grinch/salle3.bin").then((r) => { if (!r.ok) throw new Error("décor absent"); return r.arrayBuffer(); }), image("tableau3.jpg"), image("cadre3.webp"), image("cadre3_relief.png", false), image("tapis3.webp"), image("suie3.webp")]);
   groupe = new THREE.Group(); groupe.visible = false; toile = tableau; feux = [];
-  monter(données, matières());
+  monter(données, matières(), groupe, (pièce, t, R) => {               // les petites roues tournent plus vite, les voisines à contresens
+    const [r, s] = R[t - 1]; roues.push({ o: pièce, axe: Math.abs(pièce.position.x) > 8.4 ? "x" : "z", v: s * (t % 2 ? 1 : -1) * 0.3 / r }); groupe.add(pièce);
+  });
 
   // le cadre : l'image détourée, remise en relief point par point
   const nx = 140, ny = 192, c = document.createElement("canvas"); c.width = nx; c.height = ny;
@@ -100,6 +102,22 @@ export const SOCLE = { x: 0, z: -9.9, r: 1.15 };                       // on ne 
 export function montrer(oui) {
   if (groupe) groupe.visible = oui;
   if (oui) toileVide(toile);
+}
+// L'appel : la caméra avance vers la toile, la lumière tremble, ses yeux s'allument. Rend « vrai » tant que la scène tient la caméra.
+let appel = null; const yeux = [];
+export function appeler(camera, fin) {
+  if (!yeux.length) for (const u of [0.4835, 0.5225]) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: braises.material.map, transparent: true, depthWrite: false, toneMapped: false })); m.position.set((u - 0.5) * TABLEAU.l, TABLEAU.y + (0.5 - 0.3165) * TABLEAU.h, TABLEAU.z + 0.1); groupe.add(m); yeux.push(m); }
+  const d = new THREE.Vector3(); camera.getWorldDirection(d); appel = { t0: performance.now(), de: camera.position.clone(), vu: camera.position.clone().addScaledVector(d, 7), fin };
+}
+export function animerAppel(camera) {
+  if (!appel) return false;
+  const k = Math.min(1, (performance.now() - appel.t0) / 3000), e = k * k * (3 - 2 * k), h = TABLEAU.y + (0.5 - 0.3165) * TABLEAU.h, s = e * e * 0.07;
+  camera.position.lerpVectors(appel.de, new THREE.Vector3(0, h - 0.2, TABLEAU.z + 1.5), e); camera.position.x += (Math.random() - 0.5) * s; camera.position.y += (Math.random() - 0.5) * s;
+  camera.lookAt(appel.vu.clone().lerp(new THREE.Vector3(0, h, TABLEAU.z), Math.min(1, e * 1.5)));
+  for (const o of yeux) { o.visible = true; o.material.opacity = Math.min(1, k * 1.6); o.scale.setScalar(0.03 + e * 0.3 + Math.random() * e * 0.05); }
+  for (const r of roues) r.o.rotation[r.axe] += r.v * 0.12 * k;       // et toute sa machine s'emballe
+  if (k >= 1) { const f = appel.fin; appel = null; for (const o of yeux) o.visible = false; f(); }
+  return true;
 }
 export function animer(t, dt) {
   if (!groupe || !groupe.visible) return;

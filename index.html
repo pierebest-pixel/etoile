@@ -125,6 +125,17 @@
   @keyframes surgir { from { transform: translate(-50%, -80%) scale(.3); } }
   #voile { position: absolute; inset: 0; z-index: 8; background: #f4f8ff; opacity: 0; pointer-events: none; transition: opacity .55s; }
   #voile.plein { opacity: 1; }
+  #voile.noir { background: #050203; }
+  /* le duel contre le Grinch : son nom, sa vie en trois phases, ses cœurs à elle */
+  #duel { position: absolute; z-index: 4; left: 16px; right: 78px; top: calc(16px + env(safe-area-inset-top)); pointer-events: none; }
+  #duel b { display: block; font-weight: normal; font-size: 15px; letter-spacing: .06em; color: #ffd9a0; text-shadow: 0 1px 4px #000, 0 0 12px #ff4a10; }
+  #duel .barre { position: relative; height: 13px; margin: 6px 0 9px; border-radius: 3px; background: rgba(12, 5, 6, .85); border: 1px solid #c8914a; box-shadow: 0 0 0 2px rgba(20, 8, 6, .8), 0 0 14px rgba(255, 80, 20, .35); overflow: hidden; }
+  #duel i { display: block; height: 100%; width: 100%; background: linear-gradient(180deg, #ffb45a, #e2411a 45%, #8c1408); transition: width .18s; }
+  #duel.p2 i { background: linear-gradient(180deg, #ffd27a, #f2660f 45%, #a32a04); } #duel.p3 i { background: linear-gradient(180deg, #fff0b8, #ff9420 40%, #d42a00); }
+  #duel s { position: absolute; top: 0; bottom: 0; left: 33.333%; width: 2px; background: #1a0a06; box-shadow: 1px 0 0 #c8914a; } #duel s + s { left: 66.666%; }
+  #duel p { margin: 0; display: flex; gap: 5px; } #duel svg { width: 23px; height: 21px; fill: #e0182a; stroke: #ffc9b0; stroke-width: 1.2; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .8)); } #duel svg.vide { fill: rgba(20, 8, 10, .6); stroke: #7a4a40; }
+  #duel em { position: fixed; left: 0; right: 0; top: 24%; text-align: center; font-size: 23px; color: #fff1d6; text-shadow: 0 2px 6px #000, 0 0 22px #ff5a14; opacity: 0; transform: translateY(8px); transition: opacity .25s, transform .25s; } #duel em.la { opacity: 1; transform: none; }
+  #duel.aie::after { content: ""; position: fixed; inset: 0; background: radial-gradient(circle, transparent 38%, rgba(200, 10, 10, .6)); animation: aie .5s ease-out forwards; } @keyframes aie { to { opacity: 0; } }
   #menu { --c: #f3dc9c; top: calc(14px + env(safe-area-inset-top)); right: 16px; bottom: auto; width: 48px; height: 48px; color: var(--c); }
   #menu svg { width: 22px; height: 22px; }
   /* le menu */
@@ -239,6 +250,7 @@
 </div>
 <div id="bulle" hidden></div>
 <div id="voile"></div>
+<div id="duel" hidden><b>Le Grinch mécanique</b><div class="barre"><i></i><s></s><s></s></div><p></p><em></em></div>
 <div id="dialogue" hidden><span id="replique"></span><div id="choix" hidden></div><small id="suite">Touche pour continuer</small></div>
 <div id="avis" hidden><div class="decor"></div><div class="pluie"></div>
   <div class="pastille"><svg viewBox="0 0 24 24"><path d="M12 0l2.2 7 6.3-3.5L17 9.8l7 2.2-7 2.2 3.5 6.3-6.3-3.5L12 24l-2.2-7-6.3 3.5L7 14.2 0 12l7-2.2L3.5 3.5 9.8 7z"/></svg></div>
