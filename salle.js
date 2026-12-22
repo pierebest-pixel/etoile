@@ -5,7 +5,7 @@ import * as THREE from "three";
 export const salle = new THREE.Scene();
 salle.background = new THREE.Color(0xffffff);
 // Les mesures de la pièce, en mètres. Elle entre côté +z, le tableau est au fond côté -z.
-export const SALLE = { demiLargeur: 8.4, couloir: 2.35, zFond: -11.4, zPorte: 13.4, entrée: [0, 8.6], lui: [0, -1.5], zTableau: -9.6, zSortie: 11.8 };
+export const SALLE = { demiLargeur: 8.4, couloir: 2.35, zFond: -11.4, zPorte: 13.4, entrée: [0, 8.6], lui: [0, -1.5], lui2: [1.55, -9.7], zTableau: -9.6, zSortie: 11.8 };
 
 const L = 18, H = 11.6, P = 30;
 const ambiance = new THREE.HemisphereLight(0xffffff, 0xd6dcea, 2.0);
@@ -56,14 +56,13 @@ for (let k = -2; k <= 2; k++) {                   // dalles lumineuses au plafon
 
 // ---------- le tableau : une huile ancienne dans un cadre d'apparat, éclairée comme au musée ----------
 const LT = 3.9, HT = LT * 372 / 247, YT = 4.5, ZT = -P / 2 + 0.06;
-const image = await new THREE.TextureLoader().loadAsync("tableau.jpg");
-image.colorSpace = THREE.SRGBColorSpace;
-image.anisotropy = 8;
+const [image, image2] = await Promise.all(["tableau.jpg", "tableau2.jpg"].map((f) => new THREE.TextureLoader().loadAsync(f)));
+for (const i of [image, image2]) { i.colorSpace = THREE.SRGBColorSpace; i.anisotropy = 8; }
 const toile = new THREE.Mesh(new THREE.PlaneGeometry(LT, HT), new THREE.MeshBasicMaterial({ map: image, toneMapped: false }));
 toile.position.set(0, YT, ZT + 0.05);
 salle.add(toile);
 // l'or a besoin de quelque chose à refléter : un ciel de salon dessiné, chaud en haut, sombre en bas, avec quelques éclats
-const reflets = (() => {
+export const reflets = (() => {
   const c = document.createElement("canvas"); c.width = 256; c.height = 128;
   const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 128);
   g.addColorStop(0, "#fff6dc"); g.addColorStop(0.45, "#c79a4a"); g.addColorStop(0.62, "#5a3a14"); g.addColorStop(1, "#120a04");
@@ -244,21 +243,30 @@ cartouche(0, -hy - 0.5, 0.3, 0.8, 6);                       // au bas de la trav
 }
 
 // le cartel gravé, sous le cadre
-const gravure = (() => {
+const graver = (nom, sous) => {
   const c = document.createElement("canvas"); c.width = 512; c.height = 128;
   const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 128);
   g.addColorStop(0, "#e9c979"); g.addColorStop(0.5, "#c59a45"); g.addColorStop(1, "#8f6a26");
   x.fillStyle = g; x.fillRect(0, 0, 512, 128);
   x.strokeStyle = "#5d431a"; x.lineWidth = 4; x.strokeRect(10, 10, 492, 108);
   x.fillStyle = "#3a2a10"; x.textAlign = "center";
-  x.font = "bold 44px Georgia"; x.fillText("LE PÈRE NOËL", 256, 62);
-  x.font = "italic 24px Georgia"; x.fillText("huile sur toile — auteur inconnu", 256, 98);
+  x.font = "bold 44px Georgia"; x.fillText(nom, 256, 62);
+  x.font = "italic 24px Georgia"; x.fillText(sous, 256, 98);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
-})();
+};
+const gravure = graver("LE PÈRE NOËL", "huile sur toile — auteur inconnu"), gravure2 = graver("LE RENNE", "huile sur toile — ne pas le provoquer");
 const cartel = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.42, 0.06), [or, or, or, or, new THREE.MeshBasicMaterial({ map: gravure, toneMapped: false }), or]);
 cartel.position.set(0, YT - HT / 2 - 1.36, ZT + 0.24);
 salle.add(cartel);
+// La même salle sert aux deux premières grottes : on change la toile, le cartel, et le cadre d'or laisse place au cadre de bois de noel.js.
+export const TABLEAU = { l: LT, h: HT, y: YT, z: ZT };
+export function habiller(n) {
+  cadre.visible = n !== 2;
+  cartel.visible = n !== 2;                                     // le cadre de bois a sa propre plaque
+  toile.material.map = n === 2 ? image2 : image;
+  cartel.material[4].map = n === 2 ? gravure2 : gravure;
+}
 // l'éclairage de galerie : une applique de laiton au-dessus, et sa lumière chaude qui tombe sur la toile et le mur
 dore(new THREE.CylinderGeometry(0.035, 0.035, 0.75, 8).rotateX(Math.PI / 2), 0, HT / 2 + 1.5, 0.42, orSombre);
 dore(new THREE.CylinderGeometry(0.11, 0.11, 2.4, 14, 1, true, 0, Math.PI).rotateZ(Math.PI / 2), 0, HT / 2 + 1.5, 0.86, or);

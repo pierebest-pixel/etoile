@@ -796,6 +796,9 @@ const foyer = new THREE.PointLight(0xffa858, 16, 17, 1.8);
 foyer.position.set(-0.5, 1.3, 4.6);
 scene.add(flamme, foyer);
 
+// Les outils à guirlandes servent aussi à la salle de Noël.
+export { geoGuirlande, poserGuirlande };
+
 // Une cible à viser : des pointes de glace, que le jeu fait éclater puis repousser.
 export function cible(x, z) { return poser("pointes", { x, z, y: -0.15, l: 1.9, r: rnd() * 6 }); }
 
