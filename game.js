@@ -5,6 +5,7 @@ import { scene, camera, renderer, grottes, obstacles, allumer, animer, cible, LI
 import { salle, SALLE, TABLEAU, toileVide, cinématique, animerCiné } from "./salle.js";
 import { décorerSalle, animerNoël } from "./noel.js";
 import * as grinch from "./grinch.js";
+import * as lutin from "./lutin.js";
 import * as forge from "./forge.js";
 import * as prise from "./prise.js";
 import { combat } from "./combat.js";
@@ -331,10 +332,10 @@ const dehors = { elle: new THREE.Vector3(), lui: new THREE.Vector3() };
 function entrerSalle(n = 1) {
   if (lieu === "dehors") course.renvoyer();
   lieu = "salle"; numéro = n;
-  décorerSalle(n); grinch.montrer(n === 3);
+  décorerSalle(n); grinch.montrer(n === 3); lutin.montrer(n === 4);
   if (n === 2) course.préparer(renderer).catch(() => {});   // le village du tableau se charge pendant qu'elle découvre la salle
   elle.position.y = 0; enAir = false;
-  const place = n === 3 ? SALLE.lui3 : n === 2 ? SALLE.lui2 : SALLE.lui;
+  const place = n === 4 ? SALLE.lui4 : n === 3 ? SALLE.lui3 : n === 2 ? SALLE.lui2 : SALLE.lui;
   dehors.elle.copy(elle.position); dehors.lui.copy(lui.position);
   salle.add(elle, lui);
   for (const r of rayons) salle.add(r.g, r.bouche, r.impact);
@@ -402,6 +403,13 @@ function sortirSalle() {
   for (const r of rayons) scene.add(r.g, r.bouche, r.impact);
   elle.position.copy(dehors.elle); lui.position.copy(dehors.lui);
 }
+// La quatrième grotte, celle du lutin farceur : chargée elle aussi derrière le voile.
+async function entrerLutin() {
+  ouvert = true; $("voile").classList.add("plein"); $("agir").hidden = true;
+  try { await Promise.all([lutin.préparer(), new Promise((r) => setTimeout(r, 560))]); entrerSalle(4); }
+  catch { dire(T.salle4.panne); }
+  ouvert = false; images = 0; depuis = performance.now(); $("voile").classList.remove("plein");
+}
 // La troisième grotte se charge à la première visite, derrière un voile blanc.
 async function entrerGrinch() {
   ouvert = true; $("voile").classList.add("plein"); $("agir").hidden = true;
@@ -457,6 +465,7 @@ function apporter3() {
 function montrerChoisi3() { cadeaux.installer([cadeaux.choisi3()], { avecSon: Von.sound }).catch(() => {}); }
 let parléCadeau = false;                          // après son choix, il le rappelle une fois sur deux ; l'autre fois, il propose de rejouer
 function parlerSalle() {
+  if (numéro === 4) return dire(T.salle4.accueil);
   if (numéro === 3) {
     if (cadeaux.choisi3() && !parléCadeau) { parléCadeau = true; return dire(T.salle3.offert(cadeaux.choisi3())); }
     parléCadeau = false;
@@ -540,7 +549,7 @@ function direLaPhrase() {                       // devant le tableau : les morce
 // La date du jour. ?date=2027-02-14 la remplace, pour essayer les lettres et la boîte sans attendre.
 // Dans l'appli installée, cinq touches sur le titre du menu font croire qu'on est le 14 février 2027, jusqu'à la fermeture de l'appli.
 const ESSAI = "clairiere:essai-date";
-const VERSION = "0.37";
+const VERSION = "0.38";
 const aujourdhui = () => { const d = départ.get("date") || sessionStorage.getItem(ESSAI); return d ? new Date(d + "T12:00") : new Date(); };
 // Le 1er janvier 2027 est un vendredi : la semaine 0 va du 1er au 3, puis chaque lundi en ouvre une nouvelle (52 = du 27 au 31 décembre).
 const semaineDe = (d) => Math.floor((Math.round((new Date(2027, d.getMonth(), d.getDate()) - new Date(2027, 0, 1)) / 864e5) + 4) / 7);
@@ -646,6 +655,7 @@ let ouvert = false;
 let dernier = "";
 function entrer(g) {
   dernier = g.def.type;
+  if (g.def.type === "salle4") { vues.add(g.i); localStorage.setItem("clairiere:vues", JSON.stringify([...vues])); allumer(vues); return entrerLutin(); }
   if (g.def.type === "salle3") { vues.add(g.i); localStorage.setItem("clairiere:vues", JSON.stringify([...vues])); allumer(vues); return entrerGrinch(); }
   if (g.def.type === "salle" || g.def.type === "salle2") {
     vues.add(g.i); localStorage.setItem("clairiere:vues", JSON.stringify([...vues])); allumer(vues);
@@ -889,7 +899,7 @@ renderer.setAnimationLoop(() => {
       p.z = Math.max(SALLE.zFond, Math.min(SALLE.zPorte, p.z));
     } else if (lieu === "forge") forge.limiter(p);
     else if (p.length() > LIMITE) p.setLength(LIMITE);
-    for (const o of lieu === "forge" ? [] : lieu === "salle" ? [{ x: lui.position.x, z: lui.position.z, r: 0.75 }, ...(numéro === 3 ? [grinch.SOCLE] : [])] : obstacles) {          // on ne traverse ni la glace ni les cibles
+    for (const o of lieu === "forge" ? [] : lieu === "salle" ? [{ x: lui.position.x, z: lui.position.z, r: 0.75 }, ...(numéro === 3 ? [grinch.SOCLE] : numéro === 4 ? lutin.OBSTACLES : [])] : obstacles) {          // on ne traverse ni la glace ni les cibles
       const dx = p.x - o.x || 0.05, dz = p.z - o.z, d = Math.hypot(dx, dz);      // pile en face, on glisse quand même sur le côté
       if (d < o.r) { p.x = o.x + dx / d * o.r; p.z = o.z + dz / d * o.r; }
     }
@@ -949,7 +959,7 @@ renderer.setAnimationLoop(() => {
   else if (lieu === "dehors") {
     animer(horloge.elapsedTime, dt, elle.position);
     if (étape() === 2) câlin = course.accompagner(dt, elle, scene, [...obstacles, { x: lui.position.x, z: lui.position.z, r: 0.8 }], LIMITE, camera, Von.sound, !bouge && !répliques);     // le renne attrapé deux fois ne la quitte plus
-  } else { animerNoël(horloge.elapsedTime, dt); grinch.animer(horloge.elapsedTime, dt); cadeaux.animer(horloge.elapsedTime, dt, elle.position); }
+  } else { animerNoël(horloge.elapsedTime, dt); grinch.animer(horloge.elapsedTime, dt); lutin.animer(horloge.elapsedTime, dt); cadeaux.animer(horloge.elapsedTime, dt, elle.position); }
 
   // rayons, gerbes de glace, cibles
   for (const r of rayons) {
@@ -991,7 +1001,7 @@ renderer.setAnimationLoop(() => {
   else if (écartLui < 3) { cible_ = () => (lieu === "salle" ? parlerSalle() : dire(T.parler)); libellé = "Lui parler"; }
   else if (lieu === "salle" && elle.position.z < SALLE.zTableau) {
     const prête = mots.size >= T.salle.devinettes.length;
-    cible_ = () => (numéro === 3 ? dire(T.salle3.tableau) : numéro === 2 ? dire(T.salle2.tableau) : prête ? direLaPhrase() : dire(T.salle.tableauFermé));
+    cible_ = () => (numéro === 4 ? dire(T.salle4.tableau) : numéro === 3 ? dire(T.salle3.tableau) : numéro === 2 ? dire(T.salle2.tableau) : prête ? direLaPhrase() : dire(T.salle.tableauFermé));
     libellé = prête && numéro === 1 ? "Dire le mot de passe" : "Regarder le tableau";
   } else if (lieu === "salle" && elle.position.z > SALLE.zSortie) { cible_ = sortirSalle; libellé = "Sortir"; }
   if (!cible_ && câlin) { cible_ = course.caresser; libellé = "Caresser le renne"; }
@@ -1004,6 +1014,7 @@ renderer.setAnimationLoop(() => {
 if (étape() === 2) setTimeout(() => course.apprivoiser(renderer).catch(() => {}), 2500);      // la clairière d'abord, puis il arrive
 if (départ.get("forge")) { const p = +départ.get("forge"); entrerGrinch().then(() => lancerForge(true)).then(() => { if (p > 1) { forge.quitter(); duel(p); } }); }      // ?forge=1, 2 ou 3 : droit au duel, à cette phase
 else if (départ.get("salle") === "3") entrerGrinch();
+else if (départ.get("salle") === "4") entrerLutin();
 else if (départ.get("salle") || départ.get("combat")) entrerSalle(+départ.get("salle") === 2 ? 2 : 1);   // ?salle=2 : droit à la salle de Noël
 if (départ.get("combat")) lancerCombat(true);       // ?combat=1 : droit au combat, pour les réglages (le choix du cadeau n'est pas retenu)
 if (départ.get("course")) { entrerSalle(2); lancerCourse(true, +départ.get("course") === 2 ? 2 : 1); }   // ?course=1 ou 2 : droit dans la course

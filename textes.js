@@ -18,7 +18,7 @@ window.TEXTES = {
     { nom: "La salle blanche", type: "salle" },
     { nom: "Deuxième cadeau", type: "salle2" },
     { nom: "Troisième cadeau", type: "salle3" },
-    { nom: "Quatrième cadeau", type: "piece", texte: "Cette pièce arrive bientôt." },
+    { nom: "Quatrième cadeau", type: "salle4" },
     { nom: "Le musée de nous deux", type: "musee", texte: "Nos photos arrivent bientôt." },
     { nom: "Les tickets à gratter", type: "tickets" },
     { nom: "La boîte à mots", type: "bocal" },
@@ -75,6 +75,17 @@ window.TEXTES = {
     premier: ["Mais avant, il y a celui du Père Noël : tu ne l'as pas encore choisi.", "Va le gagner dans la première grotte. Les trois autres t'attendront ici."],
     réseau: ["Les cadeaux sont coincés dans la cheminée. Vérifie ta connexion et reparle-moi."],
     tableau: ["Il te regarde avec son air innocent.", "Tu jurerais qu'il vient de cligner de l'œil."],
+  },
+
+  // La quatrième grotte : la salle du lutin farceur.
+  salle4: {
+    accueil: [
+      "Ne te fie à rien, ici. Le sapin pousse à l'envers, et la neige remonte.",
+      "C'est l'œuvre de Pimprelin le Lutin. Il a renversé l'encre, il a marché dedans, et il est monté au plafond.",
+      "Je l'ai cherché partout. Je crois qu'il est derrière son propre tableau.",
+    ],
+    tableau: ["De près, on dirait que l'encre bouge encore.", "Attends… Pimprelin vient de te faire un clin d'œil."],
+    panne: ["La porte est coincée, encore une farce. Vérifie le réseau et réessaie."],
   },
 
   // La troisième grotte : la forge du Grinch mécanique. Le combat viendra après le dialogue.

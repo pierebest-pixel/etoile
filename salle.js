@@ -5,7 +5,7 @@ import * as THREE from "three";
 export const salle = new THREE.Scene();
 salle.background = new THREE.Color(0xffffff);
 // Les mesures de la pièce, en mètres. Elle entre côté +z, le tableau est au fond côté -z.
-export const SALLE = { demiLargeur: 8.4, couloir: 2.35, zFond: -11.4, zPorte: 13.4, entrée: [0, 8.6], lui: [0, -1.5], lui2: [1.55, -9.7], lui3: [1.6, -7.7], zTableau: -9.6, zSortie: 11.8 };
+export const SALLE = { demiLargeur: 8.4, couloir: 2.35, zFond: -11.4, zPorte: 13.4, entrée: [0, 8.6], lui: [0, -1.5], lui2: [1.55, -9.7], lui3: [1.6, -7.7], lui4: [1.6, -8.6], zTableau: -9.6, zSortie: 11.8 };
 
 const L = 18, H = 11.6, P = 30;
 const ambiance = new THREE.HemisphereLight(0xffffff, 0xd6dcea, 2.0);
@@ -266,8 +266,8 @@ export const cacherToile = (oui) => { toile.visible = !oui; };      // le temps 
 export function toileVide(image) { toile.material.map = image || image2; toile.material.needsUpdate = true; }   // le renne n'est plus dans le tableau
 export function habiller(n) {
   cadre.visible = cartel.visible = n === 1;                                    // le cadre de bois a sa propre plaque
-  lueur.visible = n !== 3;
-  for (const o of allée) o.visible = n !== 3;                  // le Grinch a mis son tapis, ses poteaux et ses lustres à la place
+  lueur.visible = n < 3;
+  for (const o of allée) o.visible = n < 3;                  // le Grinch a mis son tapis, ses poteaux et ses lustres à la place
   toile.material.map = n === 2 ? image2 : image;
   cartel.material[4].map = n === 2 ? gravure2 : gravure;
 }
