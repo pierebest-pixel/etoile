@@ -141,7 +141,9 @@ function anime(nom, { fois = false, vite = 1, fondu = 0.18 } = {}) {
   a.fadeIn(fondu).play(); if (courante && courante !== a) courante.fadeOut(fondu);
   courante = a;
 }
-async function chargerRenne(renderer) {
+let renneSeul = null, renneLà = false;             // le renne se charge aussi sans le village : il la suit dans la clairière
+const chargerRenne = (renderer) => (renneSeul ||= construireRenne(renderer).then(() => { renneLà = true; }).catch((e) => { renneSeul = null; throw e; }));
+async function construireRenne(renderer) {
   const [g, corps, oreilleL, oreilleR, bc, bl, br] = await Promise.all([new GLTFLoader().loadAsync(D + "renne.glb"), texture("corps.webp"), texture("oreilleL.webp"), texture("oreilleR.webp"), tampon("poils_Corps.bin"), tampon("poils_OreilleL.bin"), tampon("poils_OreilleR.bin")]);
   const ev = new THREE.Scene(); ev.background = new THREE.Color(0x6f7fb0);
   for (const [x, y, z, l, h, r, v, b] of [[2, 5, 3, 3, 3, 5, 5.4, 7], [-5, 1, 2, 1.5, 3, 5, 2.6, 1], [0, -5, 0, 12, 12, 0.5, 0.6, 0.9]]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(l, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(r, v, b), side: THREE.DoubleSide })); q.position.set(x, y, z); q.lookAt(0, 0, 0); ev.add(q); }
@@ -528,3 +530,47 @@ export function avancer(dt, cmd, camera) {
   return lacet;
 }
 essai.voir = (i) => { const p = plateformes[i]; j.elle.position.set(p.p.x, p.p.y, p.p.z + (p === place ? 7 : p.b * 0.5)); j.sur = p; j.dernière = p; j.enAir = false; p.avant.copy(p.p); j.yCam = p.p.y; j.retour = true; j.d = Math.min(FIN, i + 1); const q = plateformes[j.d]; renne.position.copy(q.p); if (i === FIN) { renne.position.z += 2; j.phase = "ronde"; } bond = null; j.attend = 0; return p.pièce; };
+
+// ---------- après le défi : il la suit partout dans la clairière ----------
+export const apprivoiser = (renderer) => chargerRenne(renderer);
+const ami = { vx: 0, vz: 0, repos: 0, geste: 3, court: false, ombre: null, angle: 2.5, mot: 0 };
+const REGARDS = [["Attente", 4], ["Rire", 2.4], ["Attente", 5], ["Tirer_Langue", 2.6]];
+export function accompagner(dt, elle, scène, obstacles, limite, camera, son_, calme) {
+  if (!renneLà) return;
+  const R = renne.position, P = elle.position;
+  if (!ami.ombre) { ami.ombre = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.3), new THREE.MeshBasicMaterial({ map: halo(10, 18, 55, 0.12), transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false })); ami.ombre.geometry.rotateX(-Math.PI / 2); }
+  if (renne.parent !== scène) {                   // il arrive d'un bond à côté d'elle
+    scène.add(renne, ami.ombre); renne.scale.setScalar(1); éclat.value = 1; sonné = son_; bond = null; ami.repos = 0; ami.geste = 4;
+    const a = place_(P, obstacles, limite, 2.1), b = place_(P, obstacles, limite, 5.5); R.set(b.x, 0, b.z); renne.rotation.y = Math.atan2(a.x - b.x, a.z - b.z); bondir(V(a.x, 0, a.z), { haut: 1.5 });
+  }
+  sonné = son_; mixeur.update(dt);
+  const dx = P.x - R.x, dz = P.z - R.z, d = Math.hypot(dx, dz) || 0.01;
+  if (!animerBond(dt)) {
+    R.y = 0;
+    ami.court = ami.court ? d > 2.3 : d > 3.4;    // il laisse un peu d'avance, puis il la rattrape
+    if (ami.court) {
+      const v = Math.min(10.5, 2.4 + (d - 2) * 2); ami.vx += (dx / d * v - ami.vx) * Math.min(1, dt * 6); ami.vz += (dz / d * v - ami.vz) * Math.min(1, dt * 6); ami.repos = 0; ami.geste = 1.5;
+    } else { const f = Math.exp(-dt * 9); ami.vx *= f; ami.vz *= f; ami.repos += dt; }
+    if (d < 1.15) { ami.vx -= dx / d * dt * 14; ami.vz -= dz / d * dt * 14; }                          // il s'écarte pour la laisser passer
+    const x0 = R.x, z0 = R.z; R.x += ami.vx * dt; R.z += ami.vz * dt;
+    for (const o of obstacles) { const x = R.x - o.x, z = R.z - o.z, l = Math.hypot(x, z) || 0.01, m = o.r + 0.35; if (l < m) { const s = x * dz - z * dx > 0 ? 1 : -1, g = ami.court ? dt * 3.5 * s : 0; R.x = o.x + x / l * m + z / l * g; R.z = o.z + z / l * m - x / l * g; } }      // il contourne la glace et les rochers
+    const l = Math.hypot(R.x, R.z); if (l > limite) { R.x *= limite / l; R.z *= limite / l; }
+    const mx = R.x - x0, mz = R.z - z0, v = Math.hypot(mx, mz) / Math.max(dt, 0.001);
+    ami.bloqué = ami.court && (v < 2 || d > 6) ? (ami.bloqué || 0) + dt : 0;
+    if (ami.bloqué > 0.6 && d > 3) { const a = place_(P, obstacles, limite, 2.1); ami.bloqué = 0; ami.vx = ami.vz = 0; bondir(V(a.x, 0, a.z), { geste: d > 6 ? "Salto_Avant" : "Saut_Geant", haut: 1.6 + d * 0.12, vite: 1.25 }); }      // coincé ou semé : un grand bond, et il est là
+    else if (v > 0.5) { versAngle(renne, Math.atan2(mx, mz), dt * 10); anime(v > 3.6 ? "Course" : "Marche", { vite: v > 3.6 ? v / 7 : Math.max(0.6, v / 2) }); }
+    else {
+      versAngle(renne, Math.atan2(dx, dz), dt * 5);
+      if ((ami.geste -= dt) <= 0) { const [g, t] = REGARDS[Math.floor(Math.random() * REGARDS.length)]; anime(g, { fois: g === "Tirer_Langue" }); ami.geste = t; }
+      else if (ami.repos < 0.1) anime("Attente");
+    }
+  }
+  ami.ombre.position.set(R.x, 0.04, R.z); ami.ombre.rotation.y = renne.rotation.y; ami.ombre.material.opacity = 0.6 * Math.max(0.2, 1 - R.y / 3);
+  finesse(camera.position.distanceTo(R)); suivreBulle(camera, dt);
+  return calme && !bond && d < 2.6;
+}
+// une place libre à côté d'elle : ni dans la glace, ni hors de la clairière
+function place_(P, obstacles, limite, l) { for (let k = 0; k < 16; k++) { const a = ami.angle + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.4, x = P.x + Math.sin(a) * l, z = P.z + Math.cos(a) * l; if (Math.hypot(x, z) < limite && obstacles.every((o) => Math.hypot(x - o.x, z - o.z) > o.r + 0.5)) return { x, z }; } return { x: P.x, z: P.z + 1.5 }; }
+export function caresser() { anime("Rire"); ami.geste = 2.6; son("grelot"); crier(["Neuille !", "Je savais que tu y arriverais."][ami.mot++ % 2], 2.6); }
+export function renvoyer() { renne.removeFromParent(); ami.ombre?.removeFromParent(); $("bulle").hidden = true; bond = null; }      // elle entre dans une grotte : il l'attend dehors
+essai.ami = ami;
