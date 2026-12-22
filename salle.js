@@ -20,10 +20,11 @@ salle.add(plafonnier);
 
 // Un blanc pur, sans éclairage ni brume : les murs ne grisent pas. Seules les ombres et quelques lignes donnent le volume.
 const blanc = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false });
-const sol = new THREE.Mesh(new THREE.PlaneGeometry(L, P), blanc);
+const blancSol = blanc.clone(); Object.assign(blancSol, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4, color: blanc.color });      // toujours derrière le tapis ; sa couleur est celle des murs, elle change avec eux
+const sol = new THREE.Mesh(new THREE.PlaneGeometry(L, P, 18, 30), blancSol);      // en carreaux d'un mètre : d'un seul tenant, il passait par-dessus le tapis vu de l'entrée
 sol.rotation.x = -Math.PI / 2;
 salle.add(sol);
-const ombres = new THREE.Mesh(new THREE.PlaneGeometry(L, P), new THREE.ShadowMaterial({ opacity: 0.16, fog: false }));   // le sol ne reçoit que les ombres
+const ombres = new THREE.Mesh(new THREE.PlaneGeometry(L, P, 18, 30), new THREE.ShadowMaterial({ opacity: 0.16, fog: false }));   // le sol ne reçoit que les ombres
 ombres.rotation.x = -Math.PI / 2; ombres.position.y = 0.01; ombres.receiveShadow = true;
 salle.add(ombres);
 const mur = (l, h, x, y, z, ry) => {
