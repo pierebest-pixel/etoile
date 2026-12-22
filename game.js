@@ -608,7 +608,7 @@ function direLaPhrase() {                       // devant le tableau : les morce
 // La date du jour. ?date=2027-02-14 la remplace, pour essayer les lettres et la boîte sans attendre.
 // Dans l'appli installée, cinq touches sur le titre du menu font croire qu'on est le 14 février 2027, jusqu'à la fermeture de l'appli.
 const ESSAI = "clairiere:essai-date";
-const VERSION = "0.42";
+const VERSION = "0.43";
 const aujourdhui = () => { const d = départ.get("date") || sessionStorage.getItem(ESSAI); return d ? new Date(d + "T12:00") : new Date(); };
 // Le 1er janvier 2027 est un vendredi : la semaine 0 va du 1er au 3, puis chaque lundi en ouvre une nouvelle (52 = du 27 au 31 décembre).
 const semaineDe = (d) => Math.floor((Math.round((new Date(2027, d.getMonth(), d.getDate()) - new Date(2027, 0, 1)) / 864e5) + 4) / 7);
@@ -800,6 +800,7 @@ function menu(c) {
   balise("p", T.menu.limite, c).className = "petit";
   const ex = balise("button", "Voir un exemple", c); ex.className = "discret";
   balise("p", "Version " + VERSION, c).className = "petit";
+  balise("p", "Musique de Pimprelin : instruments FluidR3 (Frank Wen), licence CC BY 3.0", c).className = "petit";
   ex.onclick = () => { $("retour").click(); annoncer(true); };
 }
 $("menu").onclick = () => panneau("Menu", menu);

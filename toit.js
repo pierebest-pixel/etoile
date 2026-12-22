@@ -68,9 +68,9 @@ async function construire() {
 
 // ---------- les sons ----------
 function jouer(n, v = 1, vite = 1) { if (!avecSon || !tampons[n]) return; const a = audio(), s = a.createBufferSource(), g = a.createGain(); s.buffer = tampons[n]; s.playbackRate.value = vite; g.gain.value = v; s.connect(g).connect(a.destination); s.start(); }
-function musique(oui, v = 0.5) {                     // la boucle déborde d'un quart de seconde de chaque côté : on n'entend pas la couture
+function musique(oui, v = 0.5, début = 0.25) {                     // la boucle déborde d'un quart de seconde de chaque côté : on n'entend pas la couture
   const a = audio(), t = a.currentTime; if (piste) { const p = piste; p.g.gain.cancelScheduledValues(t); p.g.gain.setValueAtTime(p.g.gain.value, t); p.g.gain.linearRampToValueAtTime(0, t + 1.2); p.s.stop(t + 1.3); piste = null; }
-  if (!oui || !avecSon) return; const s = a.createBufferSource(), g = a.createGain(); s.buffer = tampons.duel; s.loop = true; s.loopStart = 0.2; s.loopEnd = 48.2; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.5); s.connect(g).connect(a.destination); s.start(t, 0.25); piste = { s, g, v };
+  if (!oui || !avecSon) return; const s = a.createBufferSource(), g = a.createGain(); s.buffer = tampons.duel; s.loop = true; s.loopStart = 0.2; s.loopEnd = 83.277; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.5); s.connect(g).connect(a.destination); s.start(t, début); piste = { s, g, v };
 }
 document.addEventListener("visibilitychange", () => { if (piste) piste.g.gain.value = document.hidden ? 0 : piste.v; });
 
@@ -178,7 +178,7 @@ function scène(dt, camera) {
   fois("feint", 3.0, () => geste("Repos")); fois("moque", 7.7, () => geste("Moquerie", { une: true, puis: "Repos" })); fois("rit", 13.0, () => geste("Rire"));
   fois("lui", 13.7, () => { monde.add(lui); lui.position.copy(LUI); lui.rotation.set(0, π + 0.35, 0); if (coffret) { monde.add(coffret); coffret.position.set(LUI.x + 0.52, 0, LUI.z - 0.62); coffret.rotation.y = π - 0.35; coffret.scale.setScalar(0.2); } animLui.couper(); jouer("grelot", 0.35, 0.8); elle.rotation.y = π - 0.45; animElle.couper(); });
   fois("choc", 19.0, () => { geste("Depit", { une: true, vite: 1.2 }); elle.rotation.y = π; });
-  fois("rage", 21.0, () => { geste("Colere", { fondu: 0.12 }); j.secousse = 0.8; jouer("gong", 0.8, 0.6); musique(true, 0.5); });
+  fois("rage", 21.0, () => { geste("Colere", { fondu: 0.12 }); j.secousse = 0.8; jouer("gong", 0.8, 0.6); musique(true, 0.5, 64.87); });
   fois("crie", 24.0, () => { j.secousse = 0.7; }); fois("silence", 26.9, () => { musique(false); jouer("vent", 0.8); });
   fois("dégaine", 30.9, () => animElle.forcer("degaine", { une: true, fondu: 0.1 })); fois("prise", 31.1, () => j.tenir("main")); fois("vise", 31.45, () => animElle.forcer("vise", { fondu: 0.12 }));
   fois("peur", 32.2, () => geste("Depit", { une: true, vite: 1.6 }));
