@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "./lib/loaders/GLTFLoader.js";
 import { scene, camera, renderer, grottes, obstacles, allumer, animer, cible, LIMITE } from "./decor.js";
 import { salle, SALLE, cinématique, animerCiné } from "./salle.js";
+import { décorerSalle, animerNoël } from "./noel.js";
 import { combat } from "./combat.js";
 
 const T = window.TEXTES;
@@ -287,17 +288,19 @@ $("dialogue").addEventListener("click", () => {
 });
 
 // ---------- la salle blanche : les devinettes, puis la phrase à redire au tableau ----------
-let lieu = "dehors";
+let lieu = "dehors", numéro = 1;          // numéro : quelle grotte occupe la salle (1, le Père Noël ; 2, le renne)
 const mots = new Set(JSON.parse(localStorage.getItem("clairiere:mots") || "[]"));
 const dehors = { elle: new THREE.Vector3(), lui: new THREE.Vector3() };
-function entrerSalle() {
-  lieu = "salle";
+function entrerSalle(n = 1) {
+  lieu = "salle"; numéro = n;
+  décorerSalle(n);
+  const place = n === 2 ? SALLE.lui2 : SALLE.lui;
   dehors.elle.copy(elle.position); dehors.lui.copy(lui.position);
   salle.add(elle, lui);
   for (const r of rayons) salle.add(r.g, r.bouche, r.impact);
   for (const c of cibles) c.barre.hidden = true;
   elle.position.set(SALLE.entrée[0], 0, SALLE.entrée[1]); elle.rotation.y = Math.PI;
-  lui.position.set(SALLE.lui[0], 0, SALLE.lui[1]); lui.rotation.y = 0;
+  lui.position.set(place[0], 0, place[1]); lui.rotation.y = 0;
   lacet = 0; plongée = 0.16;
 }
 function sortirSalle() {
@@ -307,6 +310,7 @@ function sortirSalle() {
   elle.position.copy(dehors.elle); lui.position.copy(dehors.lui);
 }
 function parlerSalle() {
+  if (numéro === 2) return dire(T.salle2.accueil);
   const D = T.salle.devinettes;
   const poser = () => {
     const k = D.findIndex((_, i) => !mots.has(i));
@@ -454,9 +458,9 @@ let ouvert = false;
 let dernier = "";
 function entrer(g) {
   dernier = g.def.type;
-  if (g.def.type === "salle") {
+  if (g.def.type === "salle" || g.def.type === "salle2") {
     vues.add(g.i); localStorage.setItem("clairiere:vues", JSON.stringify([...vues])); allumer(vues);
-    return entrerSalle();
+    return entrerSalle(g.def.type === "salle2" ? 2 : 1);
   }
   ouvert = true;
   for (const c of cibles) c.barre.hidden = true;
@@ -713,12 +717,13 @@ renderer.setAnimationLoop(() => {
   const recul = 7.9 * Math.cos(plongée);
   camera.position.set(elle.position.x - devant.x * recul, Math.max(0.5, 1.9 + 7.9 * Math.sin(plongée)), elle.position.z - devant.z * recul);
   if (lieu === "salle") {                        // la caméra reste à l'intérieur des murs
-    camera.position.x = Math.max(-8.6, Math.min(8.6, camera.position.x));
+    const bord = numéro === 2 ? 3 : 8.6;           // dans la salle de Noël, elle ne traverse pas les sapins
+    camera.position.x = Math.max(-bord, Math.min(bord, camera.position.x));
     camera.position.z = Math.max(-14.5, Math.min(14.5, camera.position.z));
     camera.position.y = Math.min(8.5, camera.position.y);
   }
   camera.lookAt(elle.position.x, 2.2, elle.position.z);
-  if (lieu === "dehors") animer(horloge.elapsedTime, dt, elle.position);
+  if (lieu === "dehors") animer(horloge.elapsedTime, dt, elle.position); else animerNoël(horloge.elapsedTime, dt);
 
   // rayons, gerbes de glace, cibles
   for (const r of rayons) {
@@ -759,8 +764,8 @@ renderer.setAnimationLoop(() => {
   else if (écartLui < 3) { cible_ = () => (lieu === "salle" ? parlerSalle() : dire(T.parler)); libellé = "Lui parler"; }
   else if (lieu === "salle" && elle.position.z < SALLE.zTableau) {
     const prête = mots.size >= T.salle.devinettes.length;
-    cible_ = () => (prête ? direLaPhrase() : dire(T.salle.tableauFermé));
-    libellé = prête ? "Dire le mot de passe" : "Regarder le tableau";
+    cible_ = () => (numéro === 2 ? dire(T.salle2.tableau) : prête ? direLaPhrase() : dire(T.salle.tableauFermé));
+    libellé = prête && numéro === 1 ? "Dire le mot de passe" : "Regarder le tableau";
   } else if (lieu === "salle" && elle.position.z > SALLE.zSortie) { cible_ = sortirSalle; libellé = "Sortir"; }
   $("agir").hidden = !cible_ || !!répliques;
   if (cible_) $("agir").textContent = libellé;
@@ -768,7 +773,7 @@ renderer.setAnimationLoop(() => {
   renderer.render(lieu === "salle" ? salle : scene, camera);
 });
 
-if (départ.get("salle") || départ.get("combat")) entrerSalle();
+if (départ.get("salle") || départ.get("combat")) entrerSalle(+départ.get("salle") === 2 ? 2 : 1);   // ?salle=2 : droit à la salle de Noël
 if (départ.get("combat")) lancerCombat(true);       // ?combat=1 : droit au combat, pour les réglages (le choix du cadeau n'est pas retenu)
 if (false) entrerSalle();            // ?salle=1 : arriver directement dans la salle blanche, pour les essais
 if (!localStorage.getItem("clairiere:intro")) {

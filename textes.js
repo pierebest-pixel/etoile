@@ -16,7 +16,7 @@ window.TEXTES = {
   // Les 8 grottes. « type » : piece, musee, tickets, bocal ou video.
   grottes: [
     { nom: "La salle blanche", type: "salle" },
-    { nom: "Deuxième cadeau", type: "piece", texte: "Cette pièce arrive bientôt." },
+    { nom: "Deuxième cadeau", type: "salle2" },
     { nom: "Troisième cadeau", type: "piece", texte: "Cette pièce arrive bientôt." },
     { nom: "Quatrième cadeau", type: "piece", texte: "Cette pièce arrive bientôt." },
     { nom: "Le musée de nous deux", type: "musee", texte: "Nos photos arrivent bientôt." },
@@ -54,6 +54,16 @@ window.TEXTES = {
     phrase: ["Ordure", "de neuille", "d'hiver,", "quand t'as fini", "ta douche,", "le tapis,", "pose-le", "sur", "la souche."],
     // après la victoire : n est le numéro du cadeau qu'elle a choisi
     victoire: (n) => ["Tu l'as vaincu.", "Tu as choisi le cadeau n° " + n + ".", "Montre-moi cet écran : il est à toi."],
+  },
+
+  // La salle de Noël : lui à côté du tableau du renne.
+  salle2: {
+    accueil: [
+      "Oui, encore une salle blanche. Mais cette fois j'ai décoré.",
+      "Lui, c'est le renne. Ne te fie pas à sa bonne tête : c'est lui qui garde tes cadeaux.",
+      "Je te propose un défi : attrape-le deux fois, et tu choisiras parmi les trois qui restent.",
+    ],
+    tableau: ["Il te regarde avec son air innocent.", "Tu jurerais qu'il vient de cligner de l'œil."],
   },
 
   tickets: [
