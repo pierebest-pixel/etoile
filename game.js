@@ -15,6 +15,7 @@ import { combat } from "./combat.js";
 import * as course from "./course.js";
 import * as cadeaux from "./cadeaux.js";
 import { sauteuse, GRAVITÉ, ÉLAN } from "./saut.js";
+import { habiller } from "./personnages.js";
 
 const T = window.TEXTES;
 const $ = (id) => document.getElementById(id);
@@ -29,7 +30,7 @@ function poser(obj, hauteur) {            // met le modèle à l'échelle, pieds
   const k = hauteur / (b.max.y - b.min.y);
   obj.scale.multiplyScalar(k);
   obj.position.y -= b.min.y * k;
-  obj.traverse((o) => { o.frustumCulled = false; o.castShadow = true; });
+  habiller(obj);
   const g = new THREE.Group();
   g.add(obj);
   scene.add(g);
@@ -80,13 +81,12 @@ function animateur(gltf) {
       for (const v of visages) {
         const d = v.morphTargetDictionary;
         if (d.Clignement !== undefined) v.morphTargetInfluences[d.Clignement] = clin > 0 ? Math.sin(Math.PI * (1 - clin / 0.16)) : 0;
-        if (d.Sourire !== undefined) v.morphTargetInfluences[d.Sourire] = sourire;
+        v.morphTargetInfluences[d.Sourire] = Math.max(0, sourire);
+        v.morphTargetInfluences[d.Peine] = v.morphTargetInfluences[d.Surprise] = Math.max(0, -sourire);      // le sourire à l'envers : la peur
       }
     },
   };
 }
-// Sans décor qui se reflète, le métal poli rend noir : on le garde satiné.
-for (const g of [gElle, gLui]) g.scene.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) { m.metalness = Math.min(m.metalness, 0.25); m.roughness = Math.max(m.roughness, 0.45); } });
 const animElle = animateur(gElle), animLui = animateur(gLui);
 animElle.rythme("course", 1.74);
 animElle.rythme("sprint", 1.25);   // la foulée suit la vitesse, sinon les pieds glissent
@@ -106,18 +106,18 @@ const prises = {};                        // où tient l'arme : dans l'étui, ou
   // Elle est encore bras en croix, immobile : c'est le moment de mesurer où poser l'arme sur chaque os.
   elle.updateWorldMatrix(true, true);
   const k = gElle.scene.scale.x, V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const poserArme = (parent, position, bx, by, bz) => {
+  const poserArme = (parent, position, bx, by, bz, taille = 1) => {
     arme.position.copy(position);
     arme.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(bx, by, bz));
-    arme.scale.setScalar(k);
+    arme.scale.setScalar(k * taille);
     scene.add(arme);
     parent.attach(arme);
     return { parent, p: arme.position.clone(), q: arme.quaternion.clone(), s: arme.scale.clone() };
   };
-  // dans l'étui : canon vers le bas, crosse qui dépasse vers l'arrière
-  prises.étui = poserArme(cuisse, gElle.scene.localToWorld(V(0.208, 0.715, -0.012)), V(1, 0, 0), V(0, 0, 1), V(0, -1, 0));
-  // dans la main gauche : canon dans l'axe du bras, dessus de l'arme côté pouce
-  prises.main = poserArme(main, main.getWorldPosition(V()).add(V(0.132 * k, 0.004 * k, 0.066 * k)), V(0, 1, 0), V(0, 0, 1), V(1, 0, 0));
+  // dans l'étui : canon vers le bas, crosse qui dépasse vers l'arrière ; un peu penchée comme la cuisse, et réduite, car l'étui du dessin est petit
+  prises.étui = poserArme(cuisse, gElle.scene.localToWorld(V(0.207, 0.708, 0.045)), V(0.9928, -0.1197, 0), V(0, 0, 1), V(-0.1197, -0.9928, 0), 0.74);
+  // dans la main gauche : canon dans l'axe du bras, dessus de l'arme côté pouce, la crosse au creux de la paume
+  prises.main = poserArme(main, main.getWorldPosition(V()).add(V(0.109 * k, -0.033 * k, 0.066 * k)), V(0, 1, 0), V(0, 0, 1), V(1, 0, 0));
 }
 let enMain = true;
 function tenir(où) {
@@ -608,7 +608,7 @@ function direLaPhrase() {                       // devant le tableau : les morce
 // La date du jour. ?date=2027-02-14 la remplace, pour essayer les lettres et la boîte sans attendre.
 // Dans l'appli installée, cinq touches sur le titre du menu font croire qu'on est le 14 février 2027, jusqu'à la fermeture de l'appli.
 const ESSAI = "clairiere:essai-date";
-const VERSION = "0.43";
+const VERSION = "0.44";
 const aujourdhui = () => { const d = départ.get("date") || sessionStorage.getItem(ESSAI); return d ? new Date(d + "T12:00") : new Date(); };
 // Le 1er janvier 2027 est un vendredi : la semaine 0 va du 1er au 3, puis chaque lundi en ouvre une nouvelle (52 = du 27 au 31 décembre).
 const semaineDe = (d) => Math.floor((Math.round((new Date(2027, d.getMonth(), d.getDate()) - new Date(2027, 0, 1)) / 864e5) + 4) / 7);
@@ -724,7 +724,7 @@ function entrer(g) {
   if (g.def.type === "video") {                  // les deux lumières, puis le film
     vues.add(g.i); localStorage.setItem("clairiere:vues", JSON.stringify([...vues])); allumer(vues);
     ouvert = true; $("agir").hidden = true; for (const c of cibles) c.barre.hidden = true;
-    return lumières.lancer({ textes: T.lumières, avecSon: Von.sound, copie: () => filmGardé("deux-lumieres.mp4"), fin: () => { ouvert = false; images = 0; depuis = performance.now(); horloge.getDelta(); } });
+    return lumières.lancer({ textes: T.lumières, avecSon: Von.sound, copie: () => filmGardé("deux-lumieres.mp4?v=2"), fin: () => { ouvert = false; images = 0; depuis = performance.now(); horloge.getDelta(); } });
   }
   ouvert = true;
   for (const c of cibles) c.barre.hidden = true;
@@ -807,7 +807,7 @@ $("menu").onclick = () => panneau("Menu", menu);
 // Les films des lettres, gardés à part sur le téléphone (appli installée seule). À chaque ouverture, on réessaie ceux qui manquent.
 const FILMS = "films-etoile";
 const filmGardé = async (f) => { const r = "caches" in window && await (await caches.open(FILMS)).match(f); return r ? r.blob() : null; };
-if (Von.autonome && "caches" in window) for (const f of ["deux-lumieres.mp4", ...T.enveloppes.map((e) => e.video).filter(Boolean)]) caches.open(FILMS).then(async (c) => { if (!(await c.match(f))) await c.add(f); }).catch(() => {});
+if (Von.autonome && "caches" in window) for (const f of ["deux-lumieres.mp4?v=2", ...T.enveloppes.map((e) => e.video).filter(Boolean)]) caches.open(FILMS).then(async (c) => { await c.delete("deux-lumieres.mp4"); if (!(await c.match(f))) await c.add(f); }).catch(() => {});
 let touches5 = 0;
 $("titre").onclick = () => {
   if (dernier !== "menu" || ++touches5 < 5) return;

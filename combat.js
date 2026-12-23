@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "./lib/loaders/GLTFLoader.js";
 import { audio } from "./salle.js";
+import { habiller } from "./personnages.js";
 
 const L = 160, H = 240, DÉGÂTS = 20;
 const image = (src) => new Promise((ok, non) => { const i = new Image(); i.onload = () => ok(i); i.onerror = non; i.src = src; });
@@ -13,9 +14,9 @@ async function photographier() {
   const l = 32, h = 52, K = 6, g = await new GLTFLoader().loadAsync("elle.glb");
   const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
   r.setSize(l * K, h * K); r.setClearColor(0, 0);
-  const s = new THREE.Scene(), soleil = new THREE.DirectionalLight(0xffffff, 2.4);
+  const s = new THREE.Scene(), soleil = new THREE.DirectionalLight(0xffffff, 1.2);
   soleil.position.set(-2, 4, -4);
-  s.add(g.scene, new THREE.HemisphereLight(0xffffff, 0xaab4e0, 4.2), soleil);
+  s.add(habiller(g.scene), new THREE.HemisphereLight(0xffffff, 0xaab4e0, 1.1), soleil);
   const boîte = new THREE.Box3().setFromObject(g.scene), t = boîte.max.y - boîte.min.y;
   const cam = new THREE.OrthographicCamera(-t * 0.36, t * 0.36, t * 0.62, -t * 0.53, 0.1, 50);
   cam.position.set(0, t * 0.75, -8); cam.lookAt(0, t * 0.5, 0);
@@ -28,7 +29,7 @@ async function photographier() {
     const img = x.getImageData(0, 0, l + 2, h + 2), d = img.data, plein = (i) => d[i * 4 + 3] === 255;
     for (let i = 0; i < d.length; i += 4) {                    // des aplats francs : couleurs arrondies, contour net
       d[i + 3] = d[i + 3] > 110 ? 255 : 0;
-      for (let q = 0; q < 3; q++) d[i + q] = Math.min(255, Math.round((Math.pow(d[i + q] / 255, 0.62) * 255 * 1.08 + 10) / 24) * 24);
+      for (let q = 0; q < 3; q++) d[i + q] = Math.min(255, Math.round((Math.pow(d[i + q] / 255, 0.72) * 255 * 1.1 + 8) / 24) * 24);
     }
     const bord = [];
     for (let y = 0; y < h + 2; y++) for (let px = 0; px < l + 2; px++) {

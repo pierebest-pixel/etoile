@@ -2,7 +2,7 @@
 // Elles deviennent une étoile, qui va se poser à la place exacte de celle du film, et le film s'ouvre autour d'elle.
 import * as THREE from "three";
 import { audio } from "./salle.js";
-const FILM = "deux-lumieres.mp4", RENCONTRE = 21, OUVERTURE = 24, ÉTOILE_DU_FILM = 0.159;       // à quelle hauteur du film se trouve l'étoile, au premier plan
+const FILM = "deux-lumieres.mp4?v=2", RENCONTRE = 21, OUVERTURE = 24, ÉTOILE_DU_FILM = 0.159;       // à quelle hauteur du film se trouve l'étoile, au premier plan
 const V = (x, y, z) => new THREE.Vector3(x, y, z), $ = (n) => document.getElementById(n);
 const borne = (x) => Math.max(0, Math.min(1, x)), doux = (a, b, x) => { const k = borne((x - a) / (b - a)); return k * k * (3 - 2 * k); };
 export const essai = { fige: null, t: 0 };
