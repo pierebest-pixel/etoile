@@ -12,6 +12,7 @@ import * as toit from "./toit.js";
 import * as forge from "./forge.js";
 import * as prise from "./prise.js";
 import { combat } from "./combat.js";
+import { ambiance } from "./ambiance.js";
 import * as course from "./course.js";
 import * as cadeaux from "./cadeaux.js";
 import { sauteuse, GRAVITÉ, ÉLAN } from "./saut.js";
@@ -608,7 +609,7 @@ function direLaPhrase() {                       // devant le tableau : les morce
 // La date du jour. ?date=2027-02-14 la remplace, pour essayer les lettres et la boîte sans attendre.
 // Dans l'appli installée, cinq touches sur le titre du menu font croire qu'on est le 14 février 2027, jusqu'à la fermeture de l'appli.
 const ESSAI = "clairiere:essai-date";
-const VERSION = "0.44";
+const VERSION = "0.45";
 const aujourdhui = () => { const d = départ.get("date") || sessionStorage.getItem(ESSAI); return d ? new Date(d + "T12:00") : new Date(); };
 // Le 1er janvier 2027 est un vendredi : la semaine 0 va du 1er au 3, puis chaque lundi en ouvre une nouvelle (52 = du 27 au 31 décembre).
 const semaineDe = (d) => Math.floor((Math.round((new Date(2027, d.getMonth(), d.getDate()) - new Date(2027, 0, 1)) / 864e5) + 4) / 7);
@@ -800,7 +801,7 @@ function menu(c) {
   balise("p", T.menu.limite, c).className = "petit";
   const ex = balise("button", "Voir un exemple", c); ex.className = "discret";
   balise("p", "Version " + VERSION, c).className = "petit";
-  balise("p", "Musique de Pimprelin : instruments FluidR3 (Frank Wen), licence CC BY 3.0", c).className = "petit";
+  balise("p", "Musiques : instruments FluidR3 (Frank Wen), licence CC BY 3.0", c).className = "petit";
   ex.onclick = () => { $("retour").click(); annoncer(true); };
 }
 $("menu").onclick = () => panneau("Menu", menu);
@@ -907,15 +908,22 @@ let attente = 0, seuil = 6, attenteLui = 0, seuilLui = 9, salué = false, dégai
 Von.onPause(() => { pause = true; });
 Von.onResume(() => { pause = false; images = 0; depuis = performance.now(); horloge.getDelta(); });
 
+// La musique du lieu se tait pendant le combat du tableau, l'intro et les films, qui ont la leur.
+const AIRS = [null, "salle_blanche", "renne", "grinch", "lutin"];
+function air() {
+  if (!Von.sound || pause || !$("combat").hidden || !$("lumieres").hidden || [...document.querySelectorAll("video")].some((v) => !v.paused)) return null;
+  return lieu === "dehors" ? "clairiere" : lieu === "salle" ? AIRS[numéro] : lieu === "musee" ? (pièce === musée ? "musee" : "souvenir") : null;
+}
 renderer.setAnimationLoop(() => {
   const dt = Math.min(horloge.getDelta(), 0.05);
-  if (lieu === "salle" && prise.enCours()) { if (pause) return; prise.animer(dt, camera); if (lieu === "salle") { grinch.animer(horloge.elapsedTime, dt); renderer.render(salle, camera); } return; }      // son bras sort du tableau
-  if (lieu === "toit") { if (!pause && !ouvert) { const vue_ = toit.animer(dt, horloge.elapsedTime, camera); if (vue_ === salle) lutin.animer(horloge.elapsedTime, dt); if (lieu === "toit") renderer.render(vue_, camera); } return; }      // le toit de Pimprelin tient la caméra
-  if (animerCiné(camera)) {                      // la scène du tableau tient la caméra : les personnages continuent de respirer
+  if (lieu === "salle" && prise.enCours()) { ambiance(null); if (pause) return; prise.animer(dt, camera); if (lieu === "salle") { grinch.animer(horloge.elapsedTime, dt); renderer.render(salle, camera); } return; }      // son bras sort du tableau
+  if (lieu === "toit") { ambiance(null); if (!pause && !ouvert) { const vue_ = toit.animer(dt, horloge.elapsedTime, camera); if (vue_ === salle) lutin.animer(horloge.elapsedTime, dt); if (lieu === "toit") renderer.render(vue_, camera); } return; }      // le toit de Pimprelin tient la caméra
+  if (animerCiné(camera)) { ambiance(null);                     // la scène du tableau tient la caméra : les personnages continuent de respirer
     animElle.vivre(dt, false); animLui.vivre(dt, false);
     renderer.render(salle, camera);
     return;
   }
+  ambiance(air());
   if (pause || ouvert) return;
   if (course.animerIntro(dt, camera)) {          // le renne sort du tableau : elle et lui le regardent
     $("manette").hidden = true; $("agir").hidden = true;
